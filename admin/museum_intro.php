@@ -20,6 +20,10 @@ $defaults = [
     'intro_history_title' => 'Lịch sử hình thành và sứ mệnh',
     'intro_history_first' => 'Bảo tàng được hình thành với mong muốn gìn giữ, nghiên cứu và giới thiệu di sản văn hóa Khmer Nam Bộ, để những giá trị truyền thống được trân trọng và tiếp nối qua các thế hệ.',
     'intro_history_second' => 'Thông qua các hiện vật và không gian trưng bày, khách tham quan có dịp tìm hiểu về đời sống, phong tục, tín ngưỡng, nghệ thuật và sự sáng tạo của cộng đồng Khmer. Bảo tàng cũng là điểm gặp gỡ giữa di sản với công chúng, góp phần lan tỏa tình yêu và ý thức gìn giữ bản sắc văn hóa dân tộc.',
+    'intro_narration_mode' => 'speech',
+    'intro_audio_vi' => '',
+    'intro_audio_en' => '',
+    'intro_audio_km' => '',
 ];
 $settings = $defaults;
 $result = $conn->query('SELECT setting_key, setting_value FROM site_settings');
@@ -38,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     admin_verify_csrf();
     $submitted = [];
     foreach ($defaults as $key => $default) {
-        if ($key === 'intro_image') {
+        if ($key === 'intro_image' || str_starts_with($key, 'intro_audio_')) {
             continue;
         }
         $value = $_POST[$key] ?? '';
@@ -50,6 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $submitted[$key] = $value;
     }
+    if ($message === '' && !in_array($submitted['intro_narration_mode'] ?? '', ['speech', 'audio'], true)) {
+        $message = 'Vui lòng chọn phương thức thuyết minh hợp lệ.';
+        $messageType = 'danger';
+    }
 
     if ($message === '') {
         $stmt = null;
@@ -59,6 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $submitted['intro_image'] = $uploadedImage === null
                 ? $settings['intro_image']
                 : 'uploads/museum-intro/' . $uploadedImage;
+            foreach (['vi', 'en', 'km'] as $language) {
+                $settingKey = 'intro_audio_' . $language;
+                $submitted[$settingKey] = admin_upload_audio($settingKey) ?? $settings[$settingKey];
+            }
 
             $stmt = $conn->prepare(
                 'INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)
@@ -123,20 +135,26 @@ admin_page_start('Chỉnh sửa giới thiệu bảo tàng');
         <div class="card-header bg-white fw-bold">Thông tin giới thiệu</div>
         <div class="card-body">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+            <p class="form-text text-info mb-3" data-machine-translate data-admin-localized-content-notice hidden>
+                Nội dung được dịch để xem. Chuyển về Tiếng Việt để chỉnh sửa và lưu nội dung gốc.
+            </p>
             <div class="row g-3">
                 <div class="col-12">
                     <label class="form-label" for="intro_eyebrow">Dòng tên / nhãn nhỏ</label>
                     <input class="form-control" id="intro_eyebrow" name="intro_eyebrow" maxlength="255"
+                        data-admin-localized-content data-machine-translate-attribute="value"
                         value="<?= htmlspecialchars($settings['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="intro_title">Tiêu đề giới thiệu</label>
                     <input class="form-control" id="intro_title" name="intro_title" maxlength="255" required
+                        data-admin-localized-content data-machine-translate-attribute="value"
                         value="<?= htmlspecialchars($settings['intro_title'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="intro_lead">Nội dung giới thiệu ngắn</label>
-                    <textarea class="form-control" id="intro_lead" name="intro_lead" rows="3"><?= htmlspecialchars($settings['intro_lead'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    <textarea class="form-control" id="intro_lead" name="intro_lead" rows="3"
+                        data-admin-localized-content data-machine-translate><?= htmlspecialchars($settings['intro_lead'], ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="intro_image_file">Ảnh giới thiệu</label>
@@ -146,22 +164,57 @@ admin_page_start('Chỉnh sửa giới thiệu bảo tàng');
                 <div class="col-12">
                     <label class="form-label" for="intro_image_caption">Chú thích ảnh</label>
                     <input class="form-control" id="intro_image_caption" name="intro_image_caption" maxlength="255"
+                        data-admin-localized-content data-machine-translate-attribute="value"
                         value="<?= htmlspecialchars($settings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="col-12"><hr></div>
                 <div class="col-12">
                     <label class="form-label" for="intro_history_title">Tiêu đề phần lịch sử</label>
                     <input class="form-control" id="intro_history_title" name="intro_history_title" maxlength="255" required
+                        data-admin-localized-content data-machine-translate-attribute="value"
                         value="<?= htmlspecialchars($settings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="intro_history_first">Đoạn lịch sử thứ nhất</label>
-                    <textarea class="form-control" id="intro_history_first" name="intro_history_first" rows="4"><?= htmlspecialchars($settings['intro_history_first'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    <textarea class="form-control" id="intro_history_first" name="intro_history_first" rows="4"
+                        data-admin-localized-content data-machine-translate><?= htmlspecialchars($settings['intro_history_first'], ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="intro_history_second">Đoạn lịch sử thứ hai</label>
-                    <textarea class="form-control" id="intro_history_second" name="intro_history_second" rows="5"><?= htmlspecialchars($settings['intro_history_second'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    <textarea class="form-control" id="intro_history_second" name="intro_history_second" rows="5"
+                        data-admin-localized-content data-machine-translate><?= htmlspecialchars($settings['intro_history_second'], ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
+                <div class="col-12"><hr></div>
+                <div class="col-12">
+                    <label class="form-label" for="intro_narration_mode">Phương thức thuyết minh</label>
+                    <select class="form-select" id="intro_narration_mode" name="intro_narration_mode">
+                        <option value="speech" <?= $settings['intro_narration_mode'] === 'speech' ? 'selected' : '' ?>>Giọng đọc có sẵn trên thiết bị</option>
+                        <option value="audio" <?= $settings['intro_narration_mode'] === 'audio' ? 'selected' : '' ?>>Tệp ghi âm do quản trị tải lên</option>
+                    </select>
+                    <div class="form-text">Nếu chọn tệp ghi âm, hãy tải bản ghi cho từng ngôn ngữ bên dưới. Khi thiếu bản ghi, trang sẽ thử dùng giọng đọc trên thiết bị.</div>
+                </div>
+                <?php
+                $audioLanguages = [
+                    'vi' => 'Tiếng Việt',
+                    'en' => 'English',
+                    'km' => 'ភាសាខ្មែរ',
+                ];
+                foreach ($audioLanguages as $languageCode => $languageLabel):
+                    $audioPath = $settings['intro_audio_' . $languageCode];
+                    $hasExistingAudio = preg_match('#^uploads/narration/[a-f0-9]{32}\.(mp3|m4a|wav|ogg)$#i', $audioPath)
+                        && is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $audioPath));
+                ?>
+                <div class="col-12">
+                    <label class="form-label" for="intro_audio_<?= $languageCode ?>">
+                        <span>Bản ghi thuyết minh</span> - <span><?= htmlspecialchars($languageLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                    </label>
+                    <input class="form-control" id="intro_audio_<?= $languageCode ?>" name="intro_audio_<?= $languageCode ?>" type="file" accept=".mp3,.m4a,.wav,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/ogg">
+                    <div class="form-text">MP3, M4A, WAV hoặc OGG, tối đa 20 MB. Để trống để giữ bản ghi hiện tại.</div>
+                    <?php if ($hasExistingAudio): ?>
+                        <audio class="mt-2" controls preload="none" src="../<?= htmlspecialchars($audioPath, ENT_QUOTES, 'UTF-8') ?>"></audio>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
             </div>
         </div>
 

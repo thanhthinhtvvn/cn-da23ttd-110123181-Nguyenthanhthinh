@@ -2,6 +2,7 @@
 require_once 'config/db.php';
 require_once 'includes/event_image.php';
 require_once 'includes/event_description.php';
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 $page_title = 'Sự Kiện - Bảo Tàng Văn Hóa Dân Tộc Khmer';
 include 'includes/header.php';
 
@@ -13,16 +14,48 @@ $event_video_result = false;
 $mediaColumns = $conn->query("SHOW COLUMNS FROM `media` LIKE 'table'");
 if ($mediaColumns && $mediaColumns->num_rows > 0) {
     $event_slides_result = $conn->query("SELECT id, content, url FROM media WHERE `table` = 'event_slides' ORDER BY id ASC");
-    $event_video_result = $conn->query("SELECT id, content, url FROM media WHERE `table` = 'event_video' ORDER BY id ASC LIMIT 1");
+    $event_video_result = $conn->query("SELECT id, content, url FROM media WHERE `table` = 'event_video' ORDER BY id ASC");
 }
 
 $events = [];
 $event_slides = [];
-$event_video = null;
+$event_videos = [];
 if ($events_result) {
     while ($event = $events_result->fetch_assoc()) {
         $events[] = $event;
     }
+}
+$totalEventCount = count($events);
+$eventStatusValue = $_GET['status'] ?? 'all';
+$eventStatus = is_string($eventStatusValue)
+    && in_array($eventStatusValue, ['upcoming', 'ongoing', 'past'], true)
+    ? $eventStatusValue
+    : 'all';
+$nowTimestamp = time();
+$eventSchedules = [];
+foreach ($events as $event) {
+    $startTimestamp = !empty($event['start_at']) ? strtotime($event['start_at']) : false;
+    $endTimestamp = !empty($event['end_at']) ? strtotime($event['end_at']) : false;
+    $scheduleStatus = null;
+    if ($startTimestamp !== false) {
+        if ($startTimestamp > $nowTimestamp) {
+            $scheduleStatus = 'upcoming';
+        } elseif ($endTimestamp !== false && $endTimestamp < $nowTimestamp) {
+            $scheduleStatus = 'past';
+        } else {
+            $scheduleStatus = 'ongoing';
+        }
+    }
+    $eventSchedules[(int) $event['id']] = [
+        'start' => $startTimestamp,
+        'end' => $endTimestamp,
+        'status' => $scheduleStatus,
+    ];
+}
+if ($eventStatus !== 'all') {
+    $events = array_values(array_filter($events, static function ($event) use ($eventSchedules, $eventStatus) {
+        return ($eventSchedules[(int) $event['id']]['status'] ?? null) === $eventStatus;
+    }));
 }
 
 if ($event_slides_result) {
@@ -52,17 +85,36 @@ while ($slide = $event_slides_result->fetch_assoc()) {
         }
     }
 }
-if ($event_video_result && $event_video_result->num_rows > 0) {
-    $videoRow = $event_video_result->fetch_assoc();
-    $rawVideoUrl = trim($videoRow['url']);
-    if (filter_var($rawVideoUrl, FILTER_VALIDATE_URL)) {
-        $videoSrc = $rawVideoUrl;
-    } else {
-        $videoPath = ltrim(str_replace('\\', '/', $rawVideoUrl), '/');
-        $videoSrc = in_array('..', explode('/', $videoPath), true) ? '' : $videoPath;
+if ($event_video_result) {
+    while ($videoRow = $event_video_result->fetch_assoc()) {
+        $rawVideoUrl = trim($videoRow['url']);
+        if (filter_var($rawVideoUrl, FILTER_VALIDATE_URL)) {
+            $videoSrc = $rawVideoUrl;
+        } else {
+            $videoPath = ltrim(str_replace('\\', '/', $rawVideoUrl), '/');
+            $videoSrc = in_array('..', explode('/', $videoPath), true) ? '' : $videoPath;
+        }
+        if ($videoSrc !== '') {
+            $event_videos[] = [
+                'content' => $videoRow['content'] ?? '',
+                'video_src' => $videoSrc,
+            ];
+        }
     }
-    if ($videoSrc !== '') {
-        $event_video = ['content' => $videoRow['content'] ?? '', 'video_src' => $videoSrc];
+}
+if (empty($event_videos)) {
+    $localVideoFiles = glob(__DIR__ . '/uploads/videos/*');
+    if (is_array($localVideoFiles)) {
+        $localVideoFiles = array_values(array_filter($localVideoFiles, static function ($path) {
+            return is_file($path)
+                && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mp4', 'webm', 'ogv'], true);
+        }));
+        if (count($localVideoFiles) === 1) {
+            $event_videos[] = [
+                'content' => '',
+                'video_src' => 'uploads/videos/' . basename($localVideoFiles[0]),
+            ];
+        }
     }
 }
 ?>
@@ -214,7 +266,7 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
             <img src="<?= htmlspecialchars($slide['image_src'], ENT_QUOTES, 'UTF-8') ?>" class="carousel-banner-image d-block w-100 h-100" alt="Banner sự kiện">
             <div class="carousel-overlay"></div>
             <div class="carousel-caption-custom">
-                <h1 class="fw-bold text-white mb-2 shadow-sm" style="font-size: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
+                <h1 class="fw-bold text-white mb-2 shadow-sm" data-machine-translate style="font-size: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
     			<?= htmlspecialchars($slide['content'] ?? '', ENT_QUOTES, 'UTF-8') ?>
 				</h1>
                 <?php if ($i === 0): ?>
@@ -238,16 +290,42 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
 <?php else: ?>
 <div class="text-center text-white p-5" style="background:linear-gradient(135deg,#C8961E,#a07010);">
     <i class="fas fa-calendar-alt fa-3x mb-3"></i>
-    <h2 class="h3 fw-bold">Sự Kiện &amp; Lễ Hội</h2>
-    <p class="mb-0">Các sự kiện văn hóa đặc sắc tại Bảo tàng Văn hóa Dân tộc Khmer</p>
+    <h2 class="h3 fw-bold" data-machine-translate>Sự Kiện &amp; Lễ Hội</h2>
+    <p class="mb-0" data-machine-translate>Các sự kiện văn hóa đặc sắc tại Bảo tàng Văn hóa Dân tộc Khmer</p>
 </div>
 <?php endif; ?>
 
 <div class="container py-5">
-    <?php if (count($events) === 0): ?>
+    <h2 class="h3 text-primary-custom text-center fw-bold mb-4" data-machine-translate>Tất cả sự kiện</h2>
+    <form method="get" class="row g-2 justify-content-center mb-4">
+        <?php if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)): ?>
+            <input type="hidden" name="lang" value="<?= htmlspecialchars($_GET['lang'], ENT_QUOTES, 'UTF-8') ?>">
+        <?php endif; ?>
+        <div class="col-12 col-md-4">
+            <label class="visually-hidden" for="eventScheduleFilter">Lọc sự kiện theo lịch</label>
+            <select id="eventScheduleFilter" name="status" class="form-select border-warning" aria-label="Lọc sự kiện theo lịch">
+                <option value="all" <?= $eventStatus === 'all' ? 'selected' : '' ?>>Tất cả sự kiện</option>
+                <option value="upcoming" <?= $eventStatus === 'upcoming' ? 'selected' : '' ?>>Sự kiện sắp diễn ra</option>
+                <option value="ongoing" <?= $eventStatus === 'ongoing' ? 'selected' : '' ?>>Sự kiện đang diễn ra</option>
+                <option value="past" <?= $eventStatus === 'past' ? 'selected' : '' ?>>Sự kiện đã qua</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-auto">
+            <button type="submit" class="btn btn-warning text-white w-100">
+                <i class="fas fa-filter me-1"></i>Lọc
+            </button>
+        </div>
+    </form>
+
+    <?php if ($totalEventCount === 0): ?>
         <div class="text-center py-5 text-muted">
             <i class="fas fa-calendar-times fa-3x mb-3"></i>
             <p>Chưa có sự kiện nào.</p>
+        </div>
+    <?php elseif (count($events) === 0): ?>
+        <div class="text-center py-5 text-muted">
+            <i class="fas fa-calendar-times fa-3x mb-3"></i>
+            <p data-machine-translate>Không có sự kiện phù hợp với bộ lọc.</p>
         </div>
     <?php else: ?>
 
@@ -263,7 +341,7 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
                 <!-- Ảnh sự kiện -->
                 <?php if ($event_image !== null): ?>
                     <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>"
-                         class="card-img-top" style="height:220px;object-fit:cover;" alt="">
+                         class="card-img-top" style="height:220px;object-fit:cover;" alt="<?= htmlspecialchars($e['title'], ENT_QUOTES, 'UTF-8') ?>" data-machine-translate-attribute="alt">
                 <?php else: ?>
                     <div class="d-flex align-items-center justify-content-center"
                          style="height:220px;background:linear-gradient(135deg,#f0e0a0,#e8c96a);">
@@ -273,9 +351,37 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
 
                 <div class="card-body d-flex flex-column text-center">
                     <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 mb-2">
-                        <h5 class="card-title fw-bold mb-0"><?= htmlspecialchars($e['title']) ?></h5>
+                        <h5 class="card-title fw-bold mb-0" data-machine-translate><?= htmlspecialchars($e['title']) ?></h5>
                     </div>
-                    <p class="card-text text-muted small flex-grow-1">
+                    <?php
+                        $schedule = $eventSchedules[(int) $e['id']];
+                        $startTimestamp = $schedule['start'];
+                        $endTimestamp = $schedule['end'];
+                    ?>
+                    <?php if ($startTimestamp !== false):
+                        if ($schedule['status'] === 'upcoming') {
+                            $scheduleLabel = $startTimestamp <= $nowTimestamp + 7 * 86400
+                                ? 'Sắp diễn ra'
+                                : 'Chưa diễn ra';
+                        } elseif ($schedule['status'] === 'past') {
+                            $scheduleLabel = 'Đã diễn ra';
+                        } else {
+                            $scheduleLabel = 'Đang diễn ra';
+                        }
+                    ?>
+                    <div class="small mb-2">
+                        <span class="badge bg-warning text-dark" data-machine-translate><?= $scheduleLabel ?></span>
+                        <div class="text-muted mt-1">
+                            <i class="far fa-calendar me-1"></i><span data-no-translate><?= date('d/m/Y H:i', $startTimestamp) ?>
+                            <?php if ($endTimestamp !== false): ?> - <?= date('d/m/Y H:i', $endTimestamp) ?><?php endif; ?></span>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <div class="small mb-2">
+                        <span class="badge bg-secondary" data-machine-translate>Chưa cập nhật lịch</span>
+                    </div>
+                    <?php endif; ?>
+                    <p class="card-text text-muted small flex-grow-1" data-machine-translate>
                         <?= htmlspecialchars(mb_substr($event_description, 0, 150)) ?>...
                     </p>
 
@@ -292,7 +398,7 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
             <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable event-detail-modal">
                 <div class="modal-content border-0">
                     <div class="modal-header text-white flex-wrap gap-2" style="background:#C8961E;">
-                        <h5 class="modal-title fw-bold">
+                        <h5 class="modal-title fw-bold" data-machine-translate>
                             <?= htmlspecialchars($e['title']) ?>
                         </h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -301,11 +407,11 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
                         <?php if ($event_image !== null): ?>
                             <div class="text-center mb-4">
                                 <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>"
-                                     class="event-detail-image" alt="">
+                                     class="event-detail-image" alt="<?= htmlspecialchars($e['title'], ENT_QUOTES, 'UTF-8') ?>" data-machine-translate-attribute="alt">
                             </div>
                         <?php endif; ?>
-                        <div class="event-description">
-                            <?= nl2br(htmlspecialchars($event_description_detail, ENT_QUOTES, 'UTF-8')) ?>
+                        <div class="event-description" data-machine-translate style="white-space:pre-line;">
+                            <?= htmlspecialchars($event_description_detail, ENT_QUOTES, 'UTF-8') ?>
                         </div>
                     </div>
                     <div class="modal-footer border-0">
@@ -320,17 +426,26 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
     <?php endif; ?>
 </div>
 
-<?php if ($event_video !== null): ?>
+<?php if (!empty($event_videos)): ?>
 <section class="container pb-5" aria-label="Video nổi bật của sự kiện">
     <div class="mb-3 text-center">
         <h3 class="h4 fw-bold text-warning mb-1">Video sự kiện nổi bật</h3>
         <div class="mx-auto" style="width: 70px; height: 3px; background: #C8961E;"></div>
     </div>
-    <div class="event-gallery-banner">
-        <video class="d-block w-100" style="max-height: 420px; object-fit: contain; background: #000;" controls autoplay muted loop playsinline>
-            <source src="<?= htmlspecialchars($event_video['video_src'], ENT_QUOTES, 'UTF-8') ?>">
-            Trình duyệt của bạn không hỗ trợ phát video.
-        </video>
+    <div class="row g-4">
+        <?php foreach ($event_videos as $video): ?>
+        <div class="col-12">
+            <?php if ($video['content'] !== ''): ?>
+                <h4 class="h6 fw-bold text-center mb-2" data-machine-translate><?= htmlspecialchars($video['content'], ENT_QUOTES, 'UTF-8') ?></h4>
+            <?php endif; ?>
+            <div class="event-gallery-banner">
+                <video class="d-block w-100" style="max-height: 420px; object-fit: contain; background: #000;" controls muted loop playsinline>
+                    <source src="<?= htmlspecialchars($video['video_src'], ENT_QUOTES, 'UTF-8') ?>">
+                    Trình duyệt của bạn không hỗ trợ phát video.
+                </video>
+            </div>
+        </div>
+        <?php endforeach; ?>
     </div>
 </section>
 <?php elseif (!empty($event_slides)): ?>
@@ -345,7 +460,7 @@ if ($event_video_result && $event_video_result->num_rows > 0) {
                 <?php foreach ($event_slides as $i => $slide): ?>
                 <div class="carousel-item <?= $i === 0 ? 'active' : '' ?>">
                     <img src="<?= htmlspecialchars($slide['image_src'], ENT_QUOTES, 'UTF-8') ?>" class="gallery-image"
-                         alt="<?= htmlspecialchars($slide['content'] ?: 'Hình ảnh sự kiện', ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                         alt="<?= htmlspecialchars($slide['content'] ?: 'Hình ảnh sự kiện', ENT_QUOTES, 'UTF-8') ?>" data-machine-translate-attribute="alt" loading="lazy">
                 </div>
                 <?php endforeach; ?>
             </div>

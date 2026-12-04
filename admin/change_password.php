@@ -3,8 +3,6 @@ require_once '../config/db.php';
 require_once '../includes/auth.php';
 require_once 'admin_helpers.php';
 check_admin_login();
-header('Location: profile.php');
-exit();
 
 $error = '';
 $success = '';
@@ -31,8 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$admin || !password_verify($currentPassword, $admin['password'])) {
             $error = 'Mật khẩu hiện tại không đúng.';
-        } elseif (password_verify($newPassword, $admin['password'])) {
-            $error = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
         } else {
             $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
             $stmt = $conn->prepare('UPDATE admins SET password = ? WHERE id = ?');
@@ -56,6 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Đổi mật khẩu Admin - Bảo tàng Khmer</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../includes/page-transition.css">
     <style>
         body {
             min-height: 100vh;
@@ -114,6 +111,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </style>
 </head>
 <body>
+    <select class="form-select form-select-sm position-fixed top-0 end-0 m-3 w-auto" data-site-language aria-label="Chọn ngôn ngữ">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+        <option value="km">ភាសាខ្មែរ</option>
+    </select>
     <main class="password-card">
         <header class="password-heading">
             <h1>BẢO TÀNG VĂN HÓA DÂN TỘC KHMER<br>TỈNH VĨNH LONG</h1>
@@ -154,5 +156,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <a class="password-back" href="index.php"><i class="fas fa-arrow-left me-1"></i>Quay lại trang quản trị</a>
         </form>
     </main>
+    <script src="../includes/page-transition.js"
+            data-icon-src="../images/khmer-lotus.svg"
+            data-label="Đang chuyển trang..." defer></script>
+    <script src="../includes/language.js" defer></script>
 </body>
 </html>

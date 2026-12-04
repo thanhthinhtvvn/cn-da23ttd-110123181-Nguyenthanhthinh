@@ -82,7 +82,8 @@ function admin_upload_video(string $field): ?string
         throw new RuntimeException('Chỉ chấp nhận video MP4, WEBM hoặc OGV.');
     }
 
-    $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'videos';
+    $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads'
+        . DIRECTORY_SEPARATOR . 'videos';
     if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
         throw new RuntimeException('Không thể tạo thư mục lưu video.');
     }
@@ -93,6 +94,83 @@ function admin_upload_video(string $field): ?string
     }
 
     return 'uploads/videos/' . $filename;
+}
+
+function admin_upload_audio(string $field): ?string
+{
+    if (!isset($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    $upload = $_FILES[$field];
+    if ($upload['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Tải tệp thuyết minh lên thất bại. Vui lòng thử lại.');
+    }
+    if (!is_uploaded_file($upload['tmp_name']) || $upload['size'] > 20 * 1024 * 1024) {
+        throw new RuntimeException('Tệp thuyết minh không hợp lệ hoặc lớn hơn 20 MB.');
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($upload['tmp_name']);
+    $extensions = [
+        'audio/mpeg' => 'mp3',
+        'audio/mp4' => 'm4a',
+        'audio/x-m4a' => 'm4a',
+        'audio/wav' => 'wav',
+        'audio/x-wav' => 'wav',
+        'audio/ogg' => 'ogg',
+    ];
+    if (!isset($extensions[$mime])) {
+        throw new RuntimeException('Chỉ chấp nhận tệp thuyết minh MP3, M4A, WAV hoặc OGG.');
+    }
+
+    $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads'
+        . DIRECTORY_SEPARATOR . 'narration';
+    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+        throw new RuntimeException('Không thể tạo thư mục lưu tệp thuyết minh.');
+    }
+
+    $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+    if (!move_uploaded_file($upload['tmp_name'], $directory . DIRECTORY_SEPARATOR . $filename)) {
+        throw new RuntimeException('Không thể lưu tệp thuyết minh đã tải lên.');
+    }
+
+    return 'uploads/narration/' . $filename;
+}
+
+function admin_image_src(?string $image, string $folder): ?string
+{
+    if ($image === null || trim($image) === '') {
+        return null;
+    }
+
+    $image = trim($image);
+    if (filter_var($image, FILTER_VALIDATE_URL)) {
+        $scheme = strtolower((string) parse_url($image, PHP_URL_SCHEME));
+        return in_array($scheme, ['http', 'https'], true) ? $image : null;
+    }
+
+    $path = ltrim(str_replace('\\', '/', $image), '/');
+    if (in_array('..', explode('/', $path), true)) {
+        return null;
+    }
+
+    $root = dirname(__DIR__);
+    $filename = basename($path);
+    $candidates = [
+        $path,
+        'uploads/' . $folder . '/' . $filename,
+        'uploads/' . $filename,
+        'images/' . $filename,
+    ];
+    foreach (array_unique($candidates) as $candidate) {
+        $localPath = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $candidate);
+        if (is_file($localPath)) {
+            return '../' . implode('/', array_map('rawurlencode', explode('/', $candidate)));
+        }
+    }
+
+    return null;
 }
 
 function admin_page_start(string $title): void
@@ -107,9 +185,10 @@ function admin_page_start(string $title): void
         <title><?= $safeTitle ?> - Quản trị bảo tàng</title>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <link rel="stylesheet" href="../includes/page-transition.css">
         <style>
             body { min-height: 100vh; background: #f8f5ee; }
-            .admin-header { background: #C8961E; }
+            .admin-header { background: linear-gradient(135deg, #C8961E 0%, #a07010 100%); }
             .admin-main { max-width: 1320px; }
             .table img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; }
         </style>
@@ -122,14 +201,14 @@ function admin_page_start(string $title): void
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <a href="index.php" class="btn btn-sm btn-outline-light">
-                        <i class="fas fa-arrow-left me-1"></i>Quay lại quản trị
+                        <i class="fas fa-arrow-left me-1"></i><span data-machine-translate>Quay lại quản trị</span>
                     </a>
                     <div class="dropdown">
                         <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="fas fa-user-shield me-1"></i>Admin
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="profile.php"><i class="fas fa-id-card me-2 text-warning"></i>Thông tin tài khoản</a></li>
+                            <li><a class="dropdown-item" href="change_password.php"><i class="fas fa-key me-2 text-warning"></i>Đổi mật khẩu</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form method="post" action="logout.php" class="m-0">
@@ -139,6 +218,12 @@ function admin_page_start(string $title): void
                             </li>
                         </ul>
                     </div>
+                    <label class="visually-hidden" for="adminSiteLanguage">Chọn ngôn ngữ</label>
+                    <select id="adminSiteLanguage" class="form-select form-select-sm w-auto" data-site-language aria-label="Chọn ngôn ngữ">
+                        <option value="vi">Tiếng Việt</option>
+                        <option value="en">English</option>
+                        <option value="km">ភាសាខ្មែរ</option>
+                    </select>
                 </div>
             </div>
         </header>
@@ -148,6 +233,47 @@ function admin_page_start(string $title): void
 function admin_page_end(): void
 {
     ?>
+    <script>
+    (() => {
+        const fields = Array.from(document.querySelectorAll('[data-admin-localized-content]'));
+        if (fields.length === 0) return;
+
+        const notices = Array.from(document.querySelectorAll('[data-admin-localized-content-notice]'));
+        const canonicalValues = new Map(fields.map(field => [field, field.value]));
+        let activeLanguage = 'vi';
+
+        fields.forEach(field => {
+            field.addEventListener('input', () => {
+                if (activeLanguage === 'vi') canonicalValues.set(field, field.value);
+            });
+        });
+
+        window.addEventListener('museum-language-change', event => {
+            activeLanguage = event.detail.language;
+            const translatedView = activeLanguage !== 'vi';
+            fields.forEach(field => {
+                field.readOnly = translatedView;
+            });
+            notices.forEach(notice => {
+                notice.hidden = !translatedView;
+            });
+        });
+
+        new Set(fields.map(field => field.form).filter(Boolean)).forEach(form => {
+            form.addEventListener('submit', () => {
+                if (activeLanguage !== 'vi') {
+                    fields.filter(field => field.form === form).forEach(field => {
+                        field.value = canonicalValues.get(field);
+                    });
+                }
+            });
+        });
+    })();
+    </script>
+    <script src="../includes/page-transition.js"
+            data-icon-src="../images/khmer-lotus.svg"
+            data-label="Đang chuyển trang..." defer></script>
+    <script src="../includes/language.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     </body>
     </html>
