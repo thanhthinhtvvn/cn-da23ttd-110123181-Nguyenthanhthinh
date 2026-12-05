@@ -9,7 +9,6 @@ $messageType = 'success';
 $edit = null;
 $sectionNames = [
     'hero_slides' => 'Banner trang chủ',
-    'event_slides' => 'Banner sự kiện',
     'event_video' => 'Video sự kiện',
 ];
 $selectedSection = in_array($_GET['section'] ?? '', array_keys($sectionNames), true)
@@ -135,7 +134,6 @@ $slidesStmt = $conn->prepare('SELECT id, `table`, content, url FROM media WHERE 
 $slidesStmt->bind_param('s', $selectedSection);
 $slidesStmt->execute();
 $slides = $slidesStmt->get_result();
-
 function slide_preview_src(string $url): string
 {
     if (filter_var($url, FILTER_VALIDATE_URL)) {
@@ -223,7 +221,7 @@ admin_page_start('Quản lý ' . $sectionNames[$selectedSection]);
                 <?php if ($selectedSection === 'event_video'): ?>
                     Video được lưu riêng trong mục sự kiện; chỉ tệp video MP4, WEBM hoặc OGV được chấp nhận.
                 <?php else: ?>
-                    <?= $selectedSection === 'hero_slides' ? 'Banner hiển thị trên trang chủ.' : 'Banner hiển thị tại trang sự kiện.' ?> Dùng ảnh ngang, khuyến nghị chiều rộng từ 1280 px trở lên.
+                    Banner hiển thị trên trang chủ. Dùng ảnh ngang, khuyến nghị chiều rộng từ 1280 px trở lên.
                 <?php endif; ?>
             </div>
         </div>

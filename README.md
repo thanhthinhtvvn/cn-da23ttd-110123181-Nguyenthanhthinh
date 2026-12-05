@@ -14,7 +14,7 @@ Mục tiêu cụ thể
 4.	Phân hệ quản trị
    Xây dựng các module quản lý nghiệp vụ cốt lõi như: Quản lý danh mục hiện vật theo nhóm, chủ đề, niên đại, nguồn gốc, khu vực trưng bày, cung cấp hình ảnh,         mô tả và thông tin chi tiết của từng hiện vật.
   	Thống kê lịch đăng ký tham quan theo cá nhân hoặc theo đoàn và quản lý thông tin khách tham quan.
-6. Phân hệ người dùng
+6. Phân hệ khách tham quan
    Xây dựng cổng thông tin điện tử tổng quan về lịch sử, văn hóa, đời sống của đồng bào Khmer.
    Hỗ trợ du khách tra cứu thông tin về hiện vật bằng cách quét mã QR trực tiếp trên camera thiết bị di động để họ hiểu hơn về nguồn gốc của khu trưng bày đó.
    Cung cấp tiện ích đăng ký tham quan bảo tàng trực tuyến.
@@ -33,7 +33,7 @@ Nội dung 7: Kiểm thử các chức năng, kiểm tra khả năng quét mã Q
 Phạm vi nghiên cứu
 1.	Về chức năng hệ thống: Giới hạn nghiên cứu các module cốt lõi, bao gồm:
    Phân hệ quản trị: Quản lý danh mục hiện vật (thêm, sửa, xóa) và sử dụng dịch vụ sinh mã QR.
-  	Phân hệ người dùng: Cổng thông tin quảng bá trực tuyến và tính năng hỗ trợ du khách tra cứu thông tin hiện vật nhanh chóng bằng cách quét mã QR qua camera         thiết bị di động.
+   Phân hệ khách tham quan: Cổng thông tin quảng bá trực tuyến, tra cứu hiện vật bằng mã QR và đăng ký tham quan trực tuyến; không cần tạo tài khoản.
 3.	Về sản phẩm: Xây dựng hoàn chỉnh một ứng dụng website phục vụ trực tiếp cho Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long.
 4.	Về giới hạn: Đề tài tập trung phục vụ mục đích học tập và khảo sát tính khả thi tại bảo tàng, không bao gồm việc tích hợp thanh toán trực tuyến thương mại phức tạp hay thay thế các hệ thống lưu trữ cấp quốc gia.
 
@@ -45,19 +45,53 @@ PHƯƠNG PHÁP NGHIÊN CỨU
 
 ## Cài đặt
 
+### Cơ sở dữ liệu và hosting
+
+`database.sql` tạo schema và nạp nội dung bảo tàng công khai; chỉ import vào
+một database trống. Tệp có 98 hiện vật, 4 sự kiện, 9 mục media, 26 thiết lập
+website và 3 câu hỏi khảo sát. Tệp không tự tạo/chọn tên database để tương
+thích với tên database hosting cấp; hãy tạo database trống và chọn nó trước
+khi import. Không import đè lên database đang chạy.
+
+Tệp SQL công khai không chứa tài khoản, đánh giá, đăng ký tham quan hay câu trả
+lời khảo sát của khách. Muốn chuyển nguyên trạng website hiện tại, hãy sao lưu
+đầy đủ database riêng và thử khôi phục bản sao trước khi chuyển hosting. Bản
+sao đầy đủ có dữ liệu cá nhân: giữ ngoài webroot/Git và chỉ tải lên hosting
+nếu cần giữ các dữ liệu đó.
+
+Database cài mới không có tài khoản quản trị mặc định; cần tạo tài khoản quản
+trị riêng sau khi import, không dùng mật khẩu mặc định.
+
+Database không chứa file ảnh/video. Khi triển khai, sao chép thư mục `uploads/`
+và các tài nguyên được website sử dụng trong `images/`; không xóa ảnh chỉ vì
+chúng không được Git theo dõi.
+
+Để cấu hình kết nối, sao chép `config/db.local.php.example` thành
+`config/db.local.php` rồi điền thông tin database do hosting cấp. Tệp riêng
+này được Git bỏ qua. Nếu không có tệp riêng, website vẫn dùng mặc định XAMPP
+hoặc các biến môi trường `MUSEUM_DB_HOST`, `MUSEUM_DB_USER`, `MUSEUM_DB_PASS`
+và `MUSEUM_DB_NAME`.
+
 ### Mở lại trên XAMPP
 
 1. Đặt hoặc clone thư mục dự án vào `C:\xampp\htdocs\DACN\museum_khmer`.
 2. Mở XAMPP Control Panel và khởi động **Apache** cùng **MySQL**.
 3. Nếu chưa có cơ sở dữ liệu, mở `http://localhost/phpmyadmin`, tạo database
-   `museum_khmer`, chọn database đó, vào **Import** và chọn tệp
-   `database_official.sql` trong thư mục dự án. Không import lại nếu database
-   đang có dữ liệu cần giữ.
-4. Nếu thông tin MySQL trên máy khác mặc định XAMPP, sửa các hằng số
-   `DB_HOST`, `DB_USER`, `DB_PASS` và `DB_NAME` trong `config/db.php`.
-   Mặc định là `127.0.0.1`, `root`, mật khẩu trống và `museum_khmer`.
+   `museum_khmer`, chọn database đó, vào **Import** và chọn `database.sql`.
+   Chỉ làm bước này với database trống; không import lại nếu database đang có
+   dữ liệu cần giữ.
+   Với database đã có dữ liệu, hãy sao lưu trước rồi chạy
+   `database_migration_remove_public_accounts.sql` đúng một lần để bỏ tài khoản
+   khách; tài khoản quản trị, đánh giá, câu trả lời khảo sát và đăng ký tham quan
+   được giữ lại.
+4. Thông tin mặc định là `localhost`, `root`, mật khẩu trống và
+   `museum_khmer`. Có thể cấu hình riêng bằng `config/db.local.php`.
 5. Mở `http://localhost/DACN/museum_khmer/`. Nếu đặt thư mục ở vị trí khác
    bên trong `htdocs`, thay phần đường dẫn trong URL theo tên thư mục đó.
+
+Schema và ứng dụng đã được kiểm tra trên PHP 8.0.30 và MariaDB 10.4.32 ở máy
+local. Trước khi triển khai, hãy xác nhận phiên bản PHP/MySQL của hosting và
+kiểm thử khôi phục backup trên một database trống.
 
 ### Cấu hình email (không bắt buộc để mở website)
 
@@ -89,6 +123,4 @@ SetEnv MUSEUM_MAIL_ADMIN "nguyenthanhthinh078@gmail.com"
 Không lưu mật khẩu email trong mã nguồn hoặc GitHub. Nếu chưa cấu hình SMTP,
 website vẫn mở được nhưng chức năng gửi email sẽ không hoạt động.
 
-Sau khi người dùng xác nhận mã đăng ký tài khoản, website gửi email xác nhận
-cho người dùng và thông báo tài khoản mới đến Gmail bảo tàng. Đăng ký tham quan
-cũng gửi thông tin cho cả người đăng ký và bảo tàng.
+Đăng ký tham quan gửi thông tin cho cả người đăng ký và bảo tàng.

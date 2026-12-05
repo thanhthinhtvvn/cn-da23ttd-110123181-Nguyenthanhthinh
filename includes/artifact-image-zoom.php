@@ -6,7 +6,7 @@
         <img id="artifactImageZoomViewerImage" src="" alt="">
         <p class="artifact-image-zoom-caption" id="artifactImageZoomCaption"></p>
         <p class="artifact-image-zoom-help" data-machine-translate>
-            Kéo ngang để nghiêng ảnh, kéo dọc để di chuyển ảnh nhẹ lên xuống
+            Kéo trái/phải để xoay ảnh, kéo lên/xuống để nghiêng và di chuyển ảnh nhẹ
         </p>
     </div>
     <div class="artifact-image-zoom-controls" role="group" aria-label="Điều khiển kích thước ảnh"
@@ -300,7 +300,7 @@
         const deltaX = event.clientX - activeDrag.startX;
         const deltaY = event.clientY - activeDrag.startY;
         if (Math.abs(deltaX) + Math.abs(deltaY) > 4) activeDrag.moved = true;
-        const rotationY = Math.max(-28, Math.min(28, activeDrag.startYaw + deltaX * .3));
+        const rotationY = Math.max(-60, Math.min(60, activeDrag.startYaw + deltaX * .55));
         const tiltX = Math.max(-18, Math.min(18, activeDrag.startPitch - deltaY * .22));
         const maxOffsetY = Math.min(90, baseImageHeight * zoomScale * .18);
         imageOffsetY = Math.max(-maxOffsetY, Math.min(maxOffsetY, activeDrag.startOffsetY + deltaY * .55));
@@ -341,6 +341,7 @@
         const trigger = event.target.closest('[data-artifact-image-zoom]');
         if (trigger) {
             event.preventDefault();
+            const sourceModal = trigger.closest('.modal.show');
             activeTrigger = trigger;
             viewerImage.src = trigger.dataset.imageSource;
             const artifactTitle = trigger.closest('#artifactDetailContent')
@@ -356,6 +357,9 @@
             baseImageWidth = 0;
             baseImageHeight = 0;
             setZoom(1);
+            if (viewer.parentElement !== document.body) {
+                document.body.appendChild(viewer);
+            }
             viewer.classList.add('is-open');
             if (viewerImage.complete) fitImageToViewer();
             viewer.setAttribute('aria-hidden', 'false');
@@ -369,6 +373,9 @@
                 finishImageOpening();
             }, { once: true });
             viewer.querySelector('[data-artifact-image-zoom-close]').focus();
+            if (sourceModal && window.bootstrap) {
+                bootstrap.Modal.getOrCreateInstance(sourceModal).hide();
+            }
             return;
         }
         if (event.target === viewer || event.target.closest('[data-artifact-image-zoom-close]')) {

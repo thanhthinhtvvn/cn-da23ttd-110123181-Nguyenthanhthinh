@@ -1,25 +1,61 @@
 <?php
 require_once 'config/db.php';
 
-$q = isset($_GET['q']) ? $conn->real_escape_string(trim($_GET['q'])) : '';
-if ($q !== '') {
-    $result = $conn->query("SELECT id, name, image FROM artifacts WHERE name LIKE '%$q%' LIMIT 5");
-    if ($result && $result->num_rows > 0) {
-        echo '<div class="list-group position-absolute w-100 shadow-lg bg-white border" style="z-index: 1000; max-height: 300px; overflow-y: auto;">';
-        while ($row = $result->fetch_assoc()) {
-            $img = (!empty($row['image']) && file_exists("uploads/artifacts/" . $row['image'])) 
-                   ? "uploads/artifacts/" . htmlspecialchars($row['image']) 
-                   : '';
-            echo '<a href="artifacts.php?search=' . urlencode($row['name']) . '" class="list-group-item list-group-item-action d-flex align-items-center py-2 text-decoration-none">';
-            if ($img) {
-                echo '<img src="' . $img . '" style="width: 35px; height: 35px; object-fit: cover; border-radius: 4px;" class="me-2">';
-            } else {
-                echo '<div class="bg-secondary text-white d-flex align-items-center justify-content-center me-2" style="width: 35px; height: 35px; border-radius: 4px;"><i class="fas fa-landmark fa-xs"></i></div>';
-            }
-            echo '<span class="small fw-semibold text-dark">' . htmlspecialchars($row['name']) . '</span>';
-            echo '</a>';
-        }
-        echo '</div>';
-    }
+header('Content-Type: application/json; charset=utf-8');
+
+$respond = static function (array $payload, int $status = 200): void {
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+};
+
+$queryValue = $_GET['q'] ?? '';
+if (!is_string($queryValue)) {
+    $respond(['error' => 'Invalid search query.'], 400);
+    exit;
 }
-?>
+
+$query = trim($queryValue);
+if ($query === '' || strlen($query) > 160) {
+    $respond([]);
+    exit;
+}
+
+$hasOrigin = museum_has_column($conn, 'artifacts', 'origin');
+$originSelection = $hasOrigin ? 'origin' : 'NULL AS origin';
+$conditions = 'name LIKE ?';
+if ($hasOrigin) {
+    $conditions .= ' OR origin LIKE ?';
+}
+$statement = $conn->prepare(
+    "SELECT name, {$originSelection} FROM artifacts WHERE {$conditions} ORDER BY name ASC LIMIT 8"
+);
+if (!$statement) {
+    error_log('Artifact suggestions query preparation failed: ' . $conn->error);
+    $respond(['error' => 'Suggestions are temporarily unavailable.'], 500);
+    exit;
+}
+
+$pattern = '%' . $query . '%';
+if ($hasOrigin) {
+    $statement->bind_param('ss', $pattern, $pattern);
+} else {
+    $statement->bind_param('s', $pattern);
+}
+if (!$statement->execute()) {
+    error_log('Artifact suggestions query failed: ' . $statement->error);
+    $statement->close();
+    $respond(['error' => 'Suggestions are temporarily unavailable.'], 500);
+    exit;
+}
+
+$result = $statement->get_result();
+$suggestions = [];
+while ($row = $result->fetch_assoc()) {
+    $suggestions[] = [
+        'name' => (string) ($row['name'] ?? ''),
+        'origin' => trim((string) ($row['origin'] ?? '')),
+    ];
+}
+$statement->close();
+
+$respond($suggestions);

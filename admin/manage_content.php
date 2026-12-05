@@ -27,25 +27,10 @@ $section = $sections[$type];
 $message = '';
 $messageType = 'success';
 $edit = null;
-$bannerEdit = null;
 $surveyEdit = null;
-
-function event_banner_preview_src(string $url): string
-{
-    if (filter_var($url, FILTER_VALIDATE_URL)) {
-        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        return in_array($scheme, ['http', 'https'], true) ? $url : '';
-    }
-
-    $path = str_replace('\\', '/', $url);
-    if ($path === '' || str_starts_with($path, '//')
-        || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)
-        || in_array('..', explode('/', $path), true)) {
-        return '';
-    }
-
-    return '../' . implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/'))));
-}
+$searchInput = $_GET['search'] ?? ($_POST['search'] ?? '');
+$searchTerm = is_string($searchInput) ? trim(mb_substr($searchInput, 0, 120, 'UTF-8')) : '';
+$listQueryError = '';
 
 function event_datetime_from_parts(string $date, string $hour, string $minute): ?string
 {
@@ -140,71 +125,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
-        if ($type === 'events' && $action === 'banner_delete' && $id > 0) {
-            $stmt = $conn->prepare("DELETE FROM media WHERE id = ? AND `table` = 'event_slides'");
-            $stmt->bind_param('i', $id);
-            $stmt->execute();
-            $stmt->close();
-            header('Location: manage_content.php?type=events&msg=banner_deleted');
-            exit();
-        }
-
-        if ($type === 'events' && $action === 'banner_save') {
-            $content = trim(is_string($_POST['content'] ?? null) ? $_POST['content'] : '');
-            $uploadedBanner = admin_upload_image('banner_file', 'slides');
-            if ($uploadedBanner !== null) {
-                $url = 'uploads/slides/' . $uploadedBanner;
-            } elseif ($id > 0) {
-                $existingBannerQuery = $conn->prepare(
-                    "SELECT url FROM media WHERE id = ? AND `table` = 'event_slides'"
-                );
-                if (!$existingBannerQuery) {
-                    throw new RuntimeException('Không thể tải banner hiện tại.');
-                }
-                $existingBannerQuery->bind_param('i', $id);
-                if (!$existingBannerQuery->execute()) {
-                    $existingBannerQuery->close();
-                    throw new RuntimeException('Không thể tải banner hiện tại.');
-                }
-                $existingBanner = $existingBannerQuery->get_result()->fetch_assoc();
-                $existingBannerQuery->close();
-                if (!$existingBanner) {
-                    throw new RuntimeException('Không tìm thấy banner sự kiện cần sửa.');
-                }
-                $url = $existingBanner['url'];
-            } else {
-                throw new RuntimeException('Vui lòng chọn tệp ảnh banner hợp lệ.');
-            }
-            $bannerEdit = ['id' => $id, 'content' => $content, 'url' => $url];
-
-            if ($id > 0) {
-                $stmt = $conn->prepare("UPDATE media SET content = ?, url = ? WHERE id = ? AND `table` = 'event_slides'");
-                $stmt->bind_param('ssi', $content, $url, $id);
-                $stmt->execute();
-                $updated = $stmt->affected_rows;
-                $stmt->close();
-                if ($updated === 0) {
-                    $check = $conn->prepare("SELECT id FROM media WHERE id = ? AND `table` = 'event_slides'");
-                    $check->bind_param('i', $id);
-                    $check->execute();
-                    $exists = $check->get_result()->num_rows > 0;
-                    $check->close();
-                    if (!$exists) {
-                        throw new RuntimeException('Không tìm thấy banner sự kiện cần sửa.');
-                    }
-                }
-                header('Location: manage_content.php?type=events&msg=banner_saved');
-                exit();
-            }
-
-            $stmt = $conn->prepare("INSERT INTO media (`table`, content, url) VALUES ('event_slides', ?, ?)");
-            $stmt->bind_param('ss', $content, $url);
-            $stmt->execute();
-            $stmt->close();
-            header('Location: manage_content.php?type=events&msg=banner_added');
-            exit();
-        }
-
         if ($type === 'reviews' && $action === 'delete' && $id > 0) {
             $stmt = $conn->prepare('DELETE FROM reviews WHERE id = ?');
             $stmt->bind_param('i', $id);
@@ -220,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->bind_param('i', $id);
                 $stmt->execute();
                 $stmt->close();
-                header('Location: manage_content.php?type=' . $type . '&msg=deleted');
+                header('Location: manage_content.php?type=' . $type . '&msg=deleted&search=' . rawurlencode($searchTerm));
                 exit();
             }
 
@@ -300,7 +220,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('Không thể lưu dữ liệu: ' . $stmt->error);
                 }
                 $stmt->close();
-                header('Location: manage_content.php?type=' . $type . '&msg=saved');
+                header('Location: manage_content.php?type=' . $type . '&msg=saved&search=' . rawurlencode($searchTerm));
                 exit();
             }
         }
@@ -321,32 +241,11 @@ if ($type !== 'reviews' && isset($_GET['edit'])) {
     }
 }
 
-if ($type === 'events' && isset($_GET['banner_edit'])) {
-    $bannerEditId = filter_var($_GET['banner_edit'], FILTER_VALIDATE_INT);
-    if ($bannerEditId && $bannerEditId > 0) {
-        $stmt = $conn->prepare("SELECT id, content, url FROM media WHERE id = ? AND `table` = 'event_slides'");
-        $stmt->bind_param('i', $bannerEditId);
-        $stmt->execute();
-        $bannerEdit = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if (!$bannerEdit) {
-            $message = 'Không tìm thấy banner sự kiện cần sửa.';
-            $messageType = 'danger';
-        }
-    }
-}
-
 if (isset($_GET['msg'])) {
     if ($_GET['msg'] === 'saved') {
         $message = 'Đã lưu nội dung thành công.';
     } elseif ($_GET['msg'] === 'deleted') {
         $message = 'Đã xóa nội dung thành công.';
-    } elseif ($_GET['msg'] === 'banner_added') {
-        $message = 'Đã thêm banner sự kiện thành công.';
-    } elseif ($_GET['msg'] === 'banner_saved') {
-        $message = 'Đã cập nhật banner sự kiện thành công.';
-    } elseif ($_GET['msg'] === 'banner_deleted') {
-        $message = 'Đã xóa banner sự kiện.';
     } elseif ($_GET['msg'] === 'survey_saved') {
         $message = 'Đã lưu câu hỏi khảo sát.';
     } elseif ($_GET['msg'] === 'survey_deleted') {
@@ -370,43 +269,75 @@ if ($type === 'reviews' && isset($_GET['survey_edit'])) {
     }
 }
 
-if ($type === 'events') {
-    $rows = $conn->query('SELECT id, title, description, image FROM events ORDER BY created_at DESC, id DESC');
-    $eventBanners = $conn->query("SELECT id, content, url FROM media WHERE `table` = 'event_slides' ORDER BY id ASC");
-} elseif ($type === 'artifacts') {
-    $rows = $conn->query(
-        'SELECT id, name, description, image, deterioration_status, deterioration_note
-         FROM artifacts ORDER BY created_at DESC'
-    );
-    if ($edit) {
-        $conditionReportQuery = $conn->prepare(
-            'SELECT id, name, deterioration_status, deterioration_note
-             FROM artifacts WHERE id = ?'
-        );
-        if (!$conditionReportQuery) {
-            error_log('Could not prepare artifact condition report: ' . $conn->error);
-            http_response_code(500);
-            exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
+if ($type === 'events' || $type === 'artifacts') {
+    $listSql = $type === 'events'
+        ? 'SELECT id, title, description, image FROM events'
+        : 'SELECT id, name, description, image, deterioration_status, deterioration_note FROM artifacts';
+    $searchColumn = $type === 'events' ? 'title' : 'name';
+    if ($searchTerm !== '') {
+        $listSql .= " WHERE ($searchColumn LIKE ? OR description LIKE ?)";
+        $listSql .= ' ORDER BY created_at DESC, id DESC';
+        $listQuery = $conn->prepare($listSql);
+        if (!$listQuery) {
+            error_log('Could not prepare content search: ' . $conn->error);
+            $rows = false;
+            $listQueryError = 'Không thể tìm dữ liệu lúc này.';
+        } else {
+            $searchPattern = '%' . $searchTerm . '%';
+            $listQuery->bind_param('ss', $searchPattern, $searchPattern);
+            if (!$listQuery->execute()) {
+                error_log('Could not search content: ' . $listQuery->error);
+                $rows = false;
+                $listQueryError = 'Không thể tìm dữ liệu lúc này.';
+            } else {
+                $rows = $listQuery->get_result();
+                if (!$rows) {
+                    error_log('Could not read content search results: ' . $listQuery->error);
+                    $listQueryError = 'Không thể tìm dữ liệu lúc này.';
+                }
+            }
+            $listQuery->close();
         }
-        $conditionReportQuery->bind_param('i', $edit['id']);
-        if (!$conditionReportQuery->execute()) {
-            error_log('Could not load artifact condition report: ' . $conditionReportQuery->error);
-            $conditionReportQuery->close();
-            http_response_code(500);
-            exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
-        }
-        $conditionReportRows = $conditionReportQuery->get_result();
-        $conditionReportQuery->close();
     } else {
-        $conditionReportRows = $conn->query(
-            'SELECT id, name, deterioration_status, deterioration_note
-             FROM artifacts ORDER BY name ASC, id ASC'
-        );
+        $listSql .= ' ORDER BY created_at DESC, id DESC';
+        $rows = $conn->query($listSql);
+        if (!$rows) {
+            error_log('Could not load content list: ' . $conn->error);
+            $listQueryError = 'Không thể tải dữ liệu lúc này.';
+        }
     }
-    if (!$conditionReportRows) {
-        error_log('Could not load artifact condition report: ' . $conn->error);
-        http_response_code(500);
-        exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
+
+    if ($type === 'artifacts') {
+        if ($edit) {
+            $conditionReportQuery = $conn->prepare(
+                'SELECT id, name, deterioration_status, deterioration_note
+                 FROM artifacts WHERE id = ?'
+            );
+            if (!$conditionReportQuery) {
+                error_log('Could not prepare artifact condition report: ' . $conn->error);
+                http_response_code(500);
+                exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
+            }
+            $conditionReportQuery->bind_param('i', $edit['id']);
+            if (!$conditionReportQuery->execute()) {
+                error_log('Could not load artifact condition report: ' . $conditionReportQuery->error);
+                $conditionReportQuery->close();
+                http_response_code(500);
+                exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
+            }
+            $conditionReportRows = $conditionReportQuery->get_result();
+            $conditionReportQuery->close();
+        } else {
+            $conditionReportRows = $conn->query(
+                'SELECT id, name, deterioration_status, deterioration_note
+                 FROM artifacts ORDER BY name ASC, id ASC'
+            );
+        }
+        if (!$conditionReportRows) {
+            error_log('Could not load artifact condition report: ' . $conn->error);
+            http_response_code(500);
+            exit('Không thể tải báo cáo tình trạng hiện vật lúc này.');
+        }
     }
 } else {
     $rows = $conn->query(
@@ -414,6 +345,10 @@ if ($type === 'events') {
          FROM reviews r
          ORDER BY r.created_at DESC'
     );
+    if (!$rows) {
+        error_log('Could not load review list: ' . $conn->error);
+        $listQueryError = 'Không thể tải dữ liệu lúc này.';
+    }
     $surveyQuestions = $conn->query(
         'SELECT id, question, option_a, option_b, option_c, option_d, is_active, sort_order
          FROM survey_questions
@@ -433,10 +368,40 @@ if ($type === 'events') {
 admin_page_start($section['title']);
 ?>
 <style>
-    .event-banner-manager { width: 100%; margin: 0 0 1.5rem; }
-    .event-banner-manager .card-header { padding: .65rem 1rem; }
-    .event-banner-manager .card-body { padding: 1rem; }
-    .event-banner-form { padding: 0; }
+    .admin-content-search { width: min(100%, 22rem); }
+    .admin-content-search-control { position: relative; }
+    .admin-content-search-suggestions {
+        position: absolute;
+        z-index: 20;
+        top: calc(100% + .3rem);
+        right: 0;
+        left: 0;
+        max-height: 18rem;
+        overflow-y: auto;
+        padding: .3rem;
+        border: 1px solid rgba(200,150,30,.45);
+        border-radius: .65rem;
+        background: #fff;
+        box-shadow: 0 .75rem 1.75rem rgba(40,30,12,.18);
+    }
+    .admin-content-search-suggestions[hidden] { display: none; }
+    .admin-content-search-suggestion {
+        display: flex;
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .12rem;
+        padding: .6rem .75rem;
+        border: 0;
+        border-radius: .4rem;
+        background: transparent;
+        color: #302817;
+        text-align: left;
+    }
+    .admin-content-search-suggestion:hover,
+    .admin-content-search-suggestion:focus-visible,
+    .admin-content-search-suggestion[aria-selected="true"] { outline: 0; background: #fff5d8; }
+    .admin-content-search-suggestion small { color: #756b58; }
     .artifact-condition-row > td {
         border-top: 3px solid #dc143c !important;
         border-bottom: 3px solid #dc143c !important;
@@ -516,16 +481,6 @@ admin_page_start($section['title']);
         }
         body.printing-artifact-qr .artifact-qr-print-card { break-inside: avoid; }
         .artifact-condition-print-report tr { break-inside: avoid; }
-    }
-    .event-banner-item { display: flex; align-items: center; gap: .85rem; padding: .65rem; }
-    .event-banner-item img,
-    .event-banner-item .banner-placeholder { flex: 0 0 112px; width: 112px; height: 70px; object-fit: cover; border-radius: .375rem; }
-    .event-banner-item .banner-placeholder { display: grid; place-items: center; background: #f8f9fa; color: #6c757d; }
-    .event-banner-item .banner-details { min-width: 0; flex: 1; }
-    @media (max-width: 576px) {
-        .event-banner-item { align-items: flex-start; gap: .6rem; }
-        .event-banner-item img,
-        .event-banner-item .banner-placeholder { flex-basis: 82px; width: 82px; height: 60px; }
     }
     .review-list-card { width: 100%; max-width: 1280px; margin: 0 auto; }
     .review-table { table-layout: fixed; }
@@ -723,85 +678,6 @@ admin_page_start($section['title']);
     </section>
     <?php endif; ?>
 
-    <?php if ($type === 'events'): ?>
-    <section id="event-banners" class="card border-0 shadow-sm mb-4 event-banner-manager">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="fw-bold"><i class="fas fa-images text-warning me-2"></i><span data-machine-translate>Quản lý banner sự kiện</span></span>
-            <span class="badge text-bg-warning"><?= (int) $eventBanners->num_rows ?> banner</span>
-        </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-12">
-                    <form method="post" enctype="multipart/form-data" class="event-banner-form">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="banner_save">
-                        <input type="hidden" name="id" value="<?= (int) ($bannerEdit['id'] ?? 0) ?>">
-                        <div class="row g-2 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label" for="event-banner-content" data-machine-translate>Tiêu đề / nội dung</label>
-                            <input class="form-control" id="event-banner-content" name="content" maxlength="255"
-                                data-admin-localized-content data-machine-translate-attribute="value"
-                                value="<?= htmlspecialchars($bannerEdit['content'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label" for="event-banner-file"><span data-machine-translate>Chọn tệp ảnh</span> <?= $bannerEdit ? '' : '<span class="text-danger">*</span>' ?></label>
-                            <input class="form-control" type="file" id="event-banner-file" name="banner_file"
-                                accept="image/jpeg,image/png,image/gif,image/webp" <?= $bannerEdit ? '' : 'required' ?>>
-                            <?php if ($bannerEdit): ?>
-                                <div class="form-text" data-machine-translate>Để trống nếu muốn giữ ảnh hiện tại.</div>
-                            <?php endif; ?>
-                        </div>
-                        <div class="col-md-3 d-flex flex-wrap gap-2">
-                            <button class="btn btn-warning text-white" type="submit"><i class="fas fa-save me-1"></i><?= $bannerEdit ? 'Lưu' : 'Thêm banner' ?></button>
-                            <?php if ($bannerEdit): ?><a class="btn btn-outline-secondary" href="manage_content.php?type=events">Hủy</a><?php endif; ?>
-                        </div>
-                        </div>
-                        <div class="form-text mt-2" data-machine-translate>JPG, PNG, GIF hoặc WEBP; dung lượng tối đa 5 MB.</div>
-                    </form>
-                </div>
-                <div class="col-12">
-                    <?php if ($eventBanners->num_rows > 0): ?>
-                    <div class="row g-2">
-                        <?php while ($banner = $eventBanners->fetch_assoc()): $preview = event_banner_preview_src($banner['url']); ?>
-                        <div class="col-12">
-                            <article class="border rounded event-banner-item">
-                                <?php if ($preview !== ''): ?>
-                                    <img src="<?= htmlspecialchars($preview, ENT_QUOTES, 'UTF-8') ?>" alt=""
-                                        >
-                                <?php else: ?>
-                                    <div class="banner-placeholder">
-                                        <i class="fas fa-image"></i>
-                                    </div>
-                                <?php endif; ?>
-                                <div class="banner-details">
-                                    <h3 class="small fw-bold mb-1 text-truncate" data-machine-translate><?= htmlspecialchars($banner['content'] ?: 'Banner chưa có tiêu đề', ENT_QUOTES, 'UTF-8') ?></h3>
-                                    <div class="small text-muted text-truncate" data-no-translate><?= htmlspecialchars($banner['url'], ENT_QUOTES, 'UTF-8') ?></div>
-                                </div>
-                                <div class="d-flex gap-1">
-                                    <a class="btn btn-sm btn-outline-primary" href="manage_content.php?type=events&banner_edit=<?= (int) $banner['id'] ?>">Sửa</a>
-                                    <form method="post" data-confirm-message="Bạn có chắc muốn xóa banner này?">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                                        <input type="hidden" name="action" value="banner_delete">
-                                        <input type="hidden" name="id" value="<?= (int) $banner['id'] ?>">
-                                        <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
-                                    </form>
-                                </div>
-                            </article>
-                        </div>
-                        <?php endwhile; ?>
-                    </div>
-                    <?php else: ?>
-                        <div class="h-100 d-flex flex-column justify-content-center align-items-center text-center text-muted p-4 border rounded">
-                            <i class="fas fa-images fa-2x text-warning mb-3"></i>
-                            <p class="mb-0" data-machine-translate>Chưa có banner sự kiện. Thêm banner bằng biểu mẫu bên cạnh.</p>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </section>
-    <?php endif; ?>
-
     <?php if ($type !== 'reviews'): ?>
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 fw-bold">
@@ -817,6 +693,7 @@ admin_page_start($section['title']);
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="save">
                 <input type="hidden" name="id" value="<?= (int) ($edit['id'] ?? 0) ?>">
+                <input type="hidden" name="search" value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="col-12">
                     <p class="form-text text-info mb-0" data-machine-translate data-admin-localized-content-notice hidden>
                         Tên và mô tả được dịch để xem. Chuyển về Tiếng Việt để chỉnh sửa và lưu nội dung gốc.
@@ -925,7 +802,7 @@ admin_page_start($section['title']);
                         </button>
                         <div class="form-text">Lưu thay đổi trước khi in để báo cáo có thông tin mới nhất.</div>
                     <?php endif; ?>
-                    <?php if ($edit): ?><a class="btn btn-outline-secondary" href="manage_content.php?type=<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>">Hủy</a><?php endif; ?>
+                    <?php if ($edit): ?><a class="btn btn-outline-secondary" href="manage_content.php?type=<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>&amp;search=<?= rawurlencode($searchTerm) ?>">Hủy</a><?php endif; ?>
                 </div>
             </form>
         </div>
@@ -935,14 +812,55 @@ admin_page_start($section['title']);
     <?php endif; ?>
 
     <div class="card border-0 shadow-sm <?= $type === 'reviews' ? 'review-list-card' : '' ?>">
-        <?php if ($type === 'artifacts'): ?>
+        <?php if ($type === 'events' || $type === 'artifacts'): ?>
             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span class="fw-bold"><i class="fas fa-clipboard-check text-warning me-2"></i>Danh sách hiện vật</span>
-                <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
-                    <i class="fas fa-print me-1"></i>In tình trạng hiện vật
-                </button>
+                <span class="fw-bold">
+                    <i class="fas fa-<?= $type === 'events' ? 'calendar-alt' : 'clipboard-check' ?> text-warning me-2"></i>
+                    <span data-machine-translate><?= $type === 'events' ? 'Danh sách sự kiện' : 'Danh sách hiện vật' ?></span>
+                </span>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <form class="admin-content-search" method="get" role="search">
+                        <input type="hidden" name="type" value="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>">
+                        <label class="visually-hidden" for="content-search" data-machine-translate><?= $type === 'events' ? 'Tìm kiếm sự kiện' : 'Tìm kiếm hiện vật' ?></label>
+                        <div class="admin-content-search-control">
+                            <div class="input-group input-group-sm">
+                                <input class="form-control" id="content-search" type="search" name="search"
+                                       value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>"
+                                       placeholder="<?= $type === 'events' ? 'Tìm kiếm sự kiện...' : 'Tìm kiếm hiện vật...' ?>"
+                                       data-machine-translate-attribute="placeholder"
+                                       autocomplete="off" role="combobox" aria-autocomplete="list"
+                                       aria-expanded="false" aria-controls="content-search-suggestions">
+                                <button class="btn btn-outline-warning" type="submit"
+                                        aria-label="Tìm kiếm" data-machine-translate-attribute="aria-label">
+                                    <i class="fas fa-search" aria-hidden="true"></i>
+                                </button>
+                                <?php if ($searchTerm !== ''): ?>
+                                    <a class="btn btn-outline-secondary" href="manage_content.php?type=<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
+                                       aria-label="Xóa tìm kiếm" data-machine-translate-attribute="aria-label">
+                                        <i class="fas fa-times" aria-hidden="true"></i>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                            <div id="content-search-suggestions" class="admin-content-search-suggestions"
+                                 role="listbox" aria-live="polite" hidden></div>
+                        </div>
+                    </form>
+                    <?php if ($type === 'artifacts'): ?>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
+                            <i class="fas fa-print me-1"></i>In tình trạng hiện vật
+                        </button>
+                    <?php endif; ?>
+                </div>
             </div>
         <?php endif; ?>
+        <?php if ($listQueryError !== ''): ?>
+            <div class="alert alert-danger m-3 mb-0" role="alert" data-machine-translate><?= htmlspecialchars($listQueryError, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php elseif (!$rows || $rows->num_rows === 0): ?>
+            <div class="card-body text-center text-muted py-5">
+                <i class="fas fa-<?= $type === 'events' ? 'calendar-alt' : ($type === 'artifacts' ? 'landmark' : 'inbox') ?> fa-2x text-warning mb-3"></i>
+                <p class="mb-0" data-machine-translate><?= $searchTerm !== '' ? 'Không tìm thấy kết quả.' : 'Chưa có nội dung.' ?></p>
+            </div>
+        <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 <?= $type === 'reviews' ? 'review-table' : '' ?>">
                 <thead class="table-light">
@@ -1036,7 +954,7 @@ admin_page_start($section['title']);
                                 <div data-machine-translate><?= htmlspecialchars(mb_substr($row['description'] ?? '', 0, 140), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td class="text-nowrap">
-                                <a class="btn btn-sm btn-outline-primary" href="manage_content.php?type=<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>&edit=<?= (int) $row['id'] ?>">Sửa</a>
+                                <a class="btn btn-sm btn-outline-primary" href="manage_content.php?type=<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>&amp;edit=<?= (int) $row['id'] ?>&amp;search=<?= rawurlencode($searchTerm) ?>">Sửa</a>
                                 <?php if ($type === 'artifacts'): ?>
                                     <button class="btn btn-sm btn-outline-success" type="button"
                                             data-artifact-qr-print
@@ -1049,6 +967,7 @@ admin_page_start($section['title']);
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                                    <input type="hidden" name="search" value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>">
                                     <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
                                 </form>
                             </td>
@@ -1058,6 +977,7 @@ admin_page_start($section['title']);
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
     </div>
     <?php if ($type === 'artifacts'): ?>
         <section class="artifact-condition-print-report" aria-label="Báo cáo tình trạng hiện vật">
@@ -1211,5 +1131,144 @@ document.querySelectorAll('[data-artifact-qr-print]').forEach(button => {
         }
     });
 });
+</script>
+<script>
+(() => {
+    const form = document.querySelector('.admin-content-search');
+    const input = document.getElementById('content-search');
+    const listbox = document.getElementById('content-search-suggestions');
+    if (!form || !input || !listbox) return;
+
+    let debounceTimer = 0;
+    let requestController = null;
+    let activeIndex = -1;
+
+    const closeSuggestions = () => {
+        listbox.hidden = true;
+        listbox.replaceChildren();
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activeIndex = -1;
+    };
+
+    const showMessage = (message) => {
+        const option = document.createElement('div');
+        option.className = 'admin-content-search-suggestion';
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-disabled', 'true');
+        option.setAttribute('data-machine-translate', '');
+        option.textContent = message;
+        listbox.replaceChildren(option);
+        listbox.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        activeIndex = -1;
+    };
+
+    const submitSuggestion = (name) => {
+        input.value = name;
+        closeSuggestions();
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    };
+
+    const renderSuggestions = (suggestions) => {
+        listbox.replaceChildren();
+        activeIndex = -1;
+        if (suggestions.length === 0) {
+            showMessage('Không có gợi ý phù hợp.');
+            return;
+        }
+
+        suggestions.forEach((suggestion, index) => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'admin-content-search-suggestion';
+            option.id = 'contentSearchSuggestion' + index;
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', 'false');
+            option.dataset.suggestionName = suggestion.name;
+
+            const name = document.createElement('span');
+            name.setAttribute('data-machine-translate', '');
+            name.textContent = suggestion.name;
+            option.appendChild(name);
+            if (suggestion.description) {
+                const description = document.createElement('small');
+                description.setAttribute('data-machine-translate', '');
+                description.textContent = suggestion.description;
+                option.appendChild(description);
+            }
+
+            option.addEventListener('click', () => submitSuggestion(suggestion.name));
+            listbox.appendChild(option);
+        });
+        listbox.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    };
+
+    const loadSuggestions = async (query) => {
+        if (requestController) requestController.abort();
+        requestController = new AbortController();
+        const endpoint = new URL('content_suggestions.php', window.location.href);
+        endpoint.searchParams.set('type', new URLSearchParams(window.location.search).get('type') || 'events');
+        endpoint.searchParams.set('q', query);
+
+        try {
+            const response = await fetch(endpoint.href, { signal: requestController.signal });
+            if (!response.ok) {
+                throw new Error('Content suggestion request failed with HTTP ' + response.status);
+            }
+            const suggestions = await response.json();
+            if (!Array.isArray(suggestions)) {
+                throw new Error('Content suggestion response was invalid.');
+            }
+            if (input.value.trim() === query) renderSuggestions(suggestions);
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            console.error('Could not load content suggestions:', error);
+            showMessage('Không thể tải gợi ý. Bạn vẫn có thể nhấn Tìm kiếm.');
+        }
+    };
+
+    input.addEventListener('input', () => {
+        window.clearTimeout(debounceTimer);
+        if (requestController) requestController.abort();
+        const query = input.value.trim();
+        closeSuggestions();
+        if (query.length === 0) return;
+        debounceTimer = window.setTimeout(() => loadSuggestions(query), 180);
+    });
+
+    input.addEventListener('keydown', (event) => {
+        const options = Array.from(listbox.querySelectorAll('button[role="option"]'));
+        if (event.key === 'Escape') {
+            closeSuggestions();
+            return;
+        }
+        if (options.length === 0) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            activeIndex = event.key === 'ArrowDown'
+                ? (activeIndex + 1) % options.length
+                : (activeIndex < 0 ? options.length - 1 : (activeIndex - 1 + options.length) % options.length);
+            options.forEach((option, index) => {
+                option.setAttribute('aria-selected', index === activeIndex ? 'true' : 'false');
+            });
+            input.setAttribute('aria-activedescendant', options[activeIndex].id);
+            options[activeIndex].scrollIntoView({ block: 'nearest' });
+        } else if (event.key === 'Enter' && activeIndex >= 0) {
+            event.preventDefault();
+            submitSuggestion(options[activeIndex].dataset.suggestionName);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('.admin-content-search-control')) closeSuggestions();
+    });
+    form.addEventListener('submit', closeSuggestions);
+})();
 </script>
 <?php admin_page_end(); ?>

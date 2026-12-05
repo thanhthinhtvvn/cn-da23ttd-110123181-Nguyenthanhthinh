@@ -70,6 +70,9 @@
         if (requestController) requestController.abort();
         requestController = new AbortController();
         setLoadingMessage();
+        if (modalElement.parentElement !== document.body) {
+            document.body.appendChild(modalElement);
+        }
         bootstrap.Modal.getOrCreateInstance(modalElement).show();
 
         try {
@@ -123,6 +126,16 @@
             }
         }
         loadArtifactDetails(url);
+    });
+
+    modalElement.addEventListener('click', event => {
+        const closeButton = event.target instanceof Element
+            ? event.target.closest('[data-bs-dismiss="modal"]')
+            : null;
+        if (!closeButton || !modalElement.contains(closeButton) || !window.bootstrap) return;
+
+        event.preventDefault();
+        bootstrap.Modal.getOrCreateInstance(modalElement).hide();
     });
 
     modalElement.addEventListener('hidden.bs.modal', () => {

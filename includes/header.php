@@ -503,6 +503,11 @@ if (isset($conn) && $conn instanceof mysqli) {
     <aside class="museum-quick-tools" id="museumQuickTools">
         <section class="museum-quick-tools-menu" id="museumQuickToolsMenu" aria-label="Tiện ích nhanh" hidden>
             <div class="museum-quick-tools-list">
+                <a class="museum-quick-tools-action" href="./review.php" data-quick-tools-close>
+                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                    <i class="fas fa-star museum-quick-tools-icon" aria-hidden="true"></i>
+                    <strong data-machine-translate>Đánh giá bảo tàng</strong>
+                </a>
                 <button class="museum-quick-tools-action w-100" type="button"
                         data-bs-toggle="modal" data-bs-target="#artifactQrScannerModal"
                         data-quick-tools-close>

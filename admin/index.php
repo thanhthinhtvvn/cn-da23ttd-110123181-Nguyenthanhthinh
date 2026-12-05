@@ -289,61 +289,12 @@ while ($visitorDay = $visitorDailyResult->fetch_assoc()) {
     $visitorDailyRows[] = $visitorDay;
 }
 $visitorDailyStatement->close();
-$featuredEventStatusValue = $_GET['featured_event_status'] ?? 'all';
-$featuredEventStatus = is_string($featuredEventStatusValue)
-    && in_array($featuredEventStatusValue, ['upcoming', 'ongoing', 'past'], true)
-    ? $featuredEventStatusValue
-    : 'all';
-$featuredEvents = [];
-$eventResults = $conn->query('SELECT id, title, description, image, start_at, end_at FROM events ORDER BY created_at DESC, id DESC');
-if ($eventResults) {
-    $nowTimestamp = time();
-    while ($event = $eventResults->fetch_assoc()) {
-        $startTimestamp = !empty($event['start_at']) ? strtotime($event['start_at']) : false;
-        $endTimestamp = !empty($event['end_at']) ? strtotime($event['end_at']) : false;
-        $eventStatus = null;
-        if ($startTimestamp !== false) {
-            if ($startTimestamp > $nowTimestamp) {
-                $eventStatus = 'upcoming';
-            } elseif ($endTimestamp !== false && $endTimestamp < $nowTimestamp) {
-                $eventStatus = 'past';
-            } else {
-                $eventStatus = 'ongoing';
-            }
-        }
-        if ($featuredEventStatus === 'all' || $eventStatus === $featuredEventStatus) {
-            $featuredEvents[] = $event;
-        }
-    }
-    $featuredEvents = array_slice($featuredEvents, 0, 4);
-} else {
-    error_log('Admin dashboard featured events query failed: ' . $conn->error);
-}
-$featuredArtifactSortValue = $_GET['featured_artifact_sort'] ?? 'newest';
-$featuredArtifactSort = is_string($featuredArtifactSortValue)
-    && in_array($featuredArtifactSortValue, ['newest', 'az', 'za'], true)
-    ? $featuredArtifactSortValue
-    : 'newest';
-$featuredArtifactOrder = 'created_at DESC, id DESC';
-if ($featuredArtifactSort === 'az') {
-    $featuredArtifactOrder = 'name ASC, id ASC';
-} elseif ($featuredArtifactSort === 'za') {
-    $featuredArtifactOrder = 'name DESC, id DESC';
-}
-$artifacts = $conn->query(
-    'SELECT id, name, image, deterioration_status, deterioration_note
-     FROM artifacts ORDER BY ' . $featuredArtifactOrder . ' LIMIT 8'
-);
 $slides = $conn->query("SELECT content, url FROM media WHERE `table` = 'hero_slides' ORDER BY id ASC");
 $museumIntro = [
     'intro_eyebrow' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
     'intro_title' => 'Giới thiệu về bảo tàng',
-    'intro_lead' => 'Nơi lưu giữ và giới thiệu những giá trị văn hóa đặc sắc của đồng bào Khmer.',
     'intro_image' => 'images/slide1.jpg',
     'intro_image_caption' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
-    'intro_history_title' => 'Lịch sử hình thành và sứ mệnh',
-    'intro_history_first' => 'Bảo tàng được hình thành với mong muốn gìn giữ, nghiên cứu và giới thiệu di sản văn hóa Khmer Nam Bộ, để những giá trị truyền thống được trân trọng và tiếp nối qua các thế hệ.',
-    'intro_history_second' => 'Thông qua các hiện vật và không gian trưng bày, khách tham quan có dịp tìm hiểu về đời sống, phong tục, tín ngưỡng, nghệ thuật và sự sáng tạo của cộng đồng Khmer. Bảo tàng cũng là điểm gặp gỡ giữa di sản với công chúng, góp phần lan tỏa tình yêu và ý thức gìn giữ bản sắc văn hóa dân tộc.',
 ];
 $adminHotline = '0294.3842.188';
 $settingsTable = $conn->query("SHOW TABLES LIKE 'site_settings'");
@@ -373,11 +324,16 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../includes/page-transition.css">
     <style>
-        :root { --gold: #c8961e; --gold-dark: #a07010; --page: #fff; --card: #121212; }
-        body { min-height: 100vh; background: var(--page); color: var(--gold-dark); }
+        :root { --gold: #c8961e; --gold-dark: #a07010; --page: #f7f4ec; --card: #fff; }
+        body {
+            min-height: 100vh;
+            background: var(--page);
+            color: #302817;
+            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+        }
         .admin-nav { background: var(--gold); }
         .admin-nav .nav-link, .admin-nav .navbar-brand { color: #fff; }
-        .admin-hero .carousel-bg { height: 400px; }
+        .admin-hero .carousel-bg { height: clamp(460px, 62vh, 680px); }
         .admin-hero .carousel-bg img { width: 100%; height: 100%; object-fit: cover; }
         .admin-hero .carousel-overlay {
             position: absolute;
@@ -397,11 +353,13 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         }
         .admin-hero .carousel-caption-custom h1 {
             font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-            font-size: 1.5rem;
+            max-width: 1050px;
+            margin: 0 auto 6px;
+            font-size: clamp(1.6rem, 3.2vw, 2.7rem);
             font-weight: 700;
             letter-spacing: 0.04em;
             text-shadow: 1px 2px 8px rgba(0,0,0,0.95);
-            margin-bottom: 6px;
+            line-height: 1.25;
             color: #f5dfa0;
         }
         .admin-hero .carousel-caption-custom p {
@@ -414,10 +372,46 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             color: #e8d08a;
         }
         .admin-hero { position: relative; }
+        .admin-hero-indicators {
+            bottom: 1.35rem;
+            align-items: center;
+            gap: 1.1rem;
+            margin: 0 auto;
+        }
+        .admin-hero-indicators::before {
+            position: absolute;
+            z-index: 0;
+            top: 50%;
+            right: 0;
+            left: 0;
+            border-top: 2px dotted rgba(255,255,255,.82);
+            content: "";
+            pointer-events: none;
+        }
+        .admin-hero-indicators [data-bs-target] {
+            position: relative;
+            z-index: 1;
+            width: 13px;
+            height: 13px;
+            flex: 0 0 13px;
+            margin: 0;
+            border: 2px solid rgba(255,255,255,.9);
+            border-radius: 50%;
+            background: rgba(255,255,255,.45);
+            opacity: 1;
+        }
+        .admin-hero-indicators .active {
+            width: 22px;
+            height: 22px;
+            flex-basis: 22px;
+            border: 3px solid #fff;
+            background: var(--gold);
+            box-shadow: 0 0 0 3px rgba(200,150,30,.3);
+        }
         .hero-manage-actions {
             position: absolute;
             right: 1rem;
-            bottom: 1rem;
+            top: 1rem;
             z-index: 10;
             display: flex;
             flex-wrap: wrap;
@@ -425,28 +419,36 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             gap: .5rem;
         }
         .hero-manage-actions .btn { box-shadow: 0 3px 12px rgba(0,0,0,.35); }
-        .admin-hero-empty { min-height: 240px; background: linear-gradient(135deg, #6b5215, #c8961e); }
-        .section-heading { color: var(--gold); border-left: 4px solid var(--gold); padding-left: 10px; }
+        .admin-hero-empty { min-height: 420px; background: linear-gradient(135deg, #6b5215, #c8961e); }
+        .section-heading {
+            color: #302817;
+            border-left: 4px solid var(--gold);
+            padding-left: 12px;
+            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+            font-size: clamp(1.35rem, 2vw, 1.65rem);
+            font-weight: 800;
+        }
         .content-section {
             position: relative;
             padding: clamp(1rem, 2.5vw, 2rem);
-            border: 1px solid #a07010;
-            border-radius: 18px;
-            background: #c8961e;
-            box-shadow: 0 14px 36px rgba(0,0,0,.24);
+            border: 1px solid rgba(160,112,16,.22);
+            border-radius: 20px;
+            background: #fff;
+            box-shadow: 0 12px 30px rgba(60,43,10,.10);
         }
-        .content-section .section-heading { color: #fff; border-color: rgba(255,255,255,.8); }
+        .content-section .section-heading { color: #302817; border-color: var(--gold); }
         .content-section .btn-outline-warning {
-            color: #fff;
-            border-color: rgba(255,255,255,.75);
+            color: var(--gold-dark);
+            border-color: rgba(160,112,16,.62);
+            background: #fff;
         }
         .content-section .btn-outline-warning:hover {
-            color: #8a620d;
-            background: #fff;
-            border-color: #fff;
+            color: #fff;
+            background: var(--gold-dark);
+            border-color: var(--gold-dark);
         }
         .empty-reviews {
-            color: #fff !important;
+            color: #756b58 !important;
             font-weight: 600;
             margin: 0;
         }
@@ -463,28 +465,73 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         .admin-site-footer hr { border-color: rgba(255,255,255,.5); }
         .admin-site-footer a { color: #fff; }
         .admin-site-footer a:hover { color: #fff; }
-        .admin-card { background: #fff; color: #212529; border: 0; border-radius: 8px; overflow: hidden; }
+        .admin-card {
+            background: #fff;
+            color: #302817;
+            border: 1px solid rgba(160,112,16,.18);
+            border-radius: 16px;
+            overflow: hidden;
+        }
         .content-section .admin-card {
-            border: 1px solid rgba(200,150,30,.2);
-            border-radius: 12px;
-            box-shadow: 0 8px 22px rgba(0,0,0,.24) !important;
+            border: 1px solid rgba(160,112,16,.18);
+            border-radius: 16px;
+            box-shadow: 0 8px 22px rgba(60,43,10,.10) !important;
             transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
         }
         .content-section .admin-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(240,192,64,.65);
-            box-shadow: 0 14px 28px rgba(0,0,0,.34) !important;
+            transform: translateY(-3px);
+            border-color: rgba(200,150,30,.58);
+            box-shadow: 0 14px 28px rgba(60,43,10,.16) !important;
         }
         .admin-card .card-body { background: #fff; }
-        .admin-card .card-title { color: #212529; }
-        .admin-card .card-text { color: #212529 !important; }
+        .admin-card .card-title { color: #302817; font-weight: 700; }
+        .admin-card .card-text { color: #756b58 !important; }
         .artifact-card-image { height: 280px !important; object-fit: contain !important; background: #fdf6e3; }
         .artifact-card-title { font-size: 1rem; }
         .content-section .admin-card.artifact-condition-alert {
-            border: 4px solid #dc143c !important;
-            box-shadow: 0 0 0 3px rgba(220, 20, 60, .24), 0 0 18px rgba(220, 20, 60, .7) !important;
+            border: 2px solid rgba(220, 53, 69, .72) !important;
+            box-shadow: 0 6px 20px rgba(220, 53, 69, .12) !important;
         }
-        .content-section .admin-card.artifact-condition-normal { border: 2px solid #fff !important; }
+        .content-section .admin-card.artifact-condition-normal { border: 1px solid rgba(160,112,16,.18) !important; }
+        .admin-artifact-search {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .65rem;
+            margin-bottom: .35rem;
+        }
+        .admin-artifact-search .input-group {
+            min-width: min(100%, 300px);
+            flex: 1 1 320px;
+            overflow: hidden;
+            border: 1px solid rgba(160,112,16,.35);
+            border-radius: 999px;
+            background: #fff;
+        }
+        .admin-artifact-search .form-control {
+            border: 0;
+            box-shadow: none;
+        }
+        .admin-artifact-search .btn-search {
+            width: 48px;
+            border: 0;
+            background: #a07010;
+            color: #fff;
+        }
+        .admin-artifact-search .btn-search:hover { background: #79550b; }
+        .admin-artifact-search .form-select {
+            width: auto;
+            min-width: 150px;
+            border-color: rgba(160,112,16,.35);
+            border-radius: 999px;
+            color: #79550b;
+            font-weight: 700;
+        }
+        .admin-artifact-database-note {
+            flex: 0 0 100%;
+            color: #81745d;
+            font-size: .78rem;
+        }
         .content-section .admin-card .btn-outline-warning {
             color: var(--gold-dark);
             border-color: var(--gold-dark);
@@ -496,10 +543,15 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         }
         .admin-card .card-img-top { height: 180px; object-fit: cover; }
         .intro-preview-surface {
+            max-width: 1280px;
+            margin: 0 auto;
             padding: clamp(1.25rem, 4vw, 3rem);
-            border-radius: 12px;
-            background: #fff;
+            border: 1px solid rgba(200,150,30,.3);
+            border-top: 4px solid #c8961e;
+            border-radius: 18px;
+            background: linear-gradient(145deg, #fffdfa, #fff);
             color: #514735;
+            box-shadow: 0 12px 28px rgba(60,43,10,.12);
         }
         .intro-preview-eyebrow {
             display: inline-block;
@@ -517,24 +569,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             font-size: clamp(1.8rem, 4vw, 2.6rem);
             font-weight: 700;
         }
-        .intro-preview-lead {
-            margin: 0 auto;
-            color: #514735;
-            font-size: 1.1rem;
-            line-height: 1.8;
-            text-align: justify;
-            text-indent: 0;
-        }
-        .intro-preview-lead::first-letter {
-            float: left;
-            margin: .08em .12em 0 0;
-            color: #a07010;
-            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-            font-size: 1.7em;
-            font-weight: 700;
-            line-height: .78;
-        }
-        .intro-preview-figure { margin: 2rem auto 2.5rem; text-align: center; }
+        .intro-preview-figure { margin: .65rem auto 0; text-align: center; }
         .intro-preview-image {
             display: block;
             width: min(100%, 880px);
@@ -546,68 +581,172 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             box-shadow: 0 12px 30px rgba(50, 37, 12, .18);
         }
         .intro-preview-caption { margin-top: .75rem; color: #756b58; font-size: .9rem; font-style: italic; }
-        .intro-preview-history {
-            width: min(100%, 1200px);
-            margin: 0 auto;
-            color: #514735;
-            font-size: 1.02rem;
-            line-height: 1.9;
-        }
-        .intro-preview-history h4 {
-            margin-bottom: .8rem;
-            color: #8a620d;
-            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-            font-size: 1.45rem;
-            font-weight: 700;
-        }
-        .intro-preview-history p { text-align: justify; }
         .intro-preview-edit { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
-        .stat-card { background: var(--gold); color: #fff; border: 0; border-left: 4px solid var(--gold-dark); }
-        .stat-card .text-secondary { color: #fff !important; }
-        .stat-card .btn-outline-warning { color: #fff; border-color: #fff; }
-        .stat-card .btn-outline-warning:hover { color: var(--gold-dark); background: #fff; border-color: #fff; }
-        .stat-notification-badge {
-            position: absolute;
-            top: -.55rem;
-            right: -.55rem;
-            z-index: 2;
+        .intro-preview-edit .btn { border-radius: 999px; }
+        .dashboard-quick-links {
             display: grid;
-            min-width: 1.8rem;
-            height: 1.8rem;
-            padding: 0 .35rem;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            margin-bottom: 1.25rem;
+            padding: .35rem .7rem;
+            border-radius: 1rem;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(60,43,10,.08);
+        }
+        .dashboard-quick-link {
+            display: flex;
+            min-width: 0;
+            align-items: center;
+            justify-content: space-between;
+            gap: .55rem;
+            padding: 1.1rem .8rem;
+            border-right: 1px solid #d5d2cc;
+            color: #9b9892;
+            text-decoration: none;
+            transition: color .18s ease, background-color .18s ease;
+        }
+        .dashboard-quick-link:last-child { border-right: 0; }
+        .dashboard-quick-link:hover,
+        .dashboard-quick-link:focus-visible {
+            color: #75530b;
+            background: #fffaf0;
+        }
+        .dashboard-quick-link:focus-visible {
+            outline: 2px solid var(--gold-dark);
+            outline-offset: -2px;
+        }
+        .dashboard-quick-link-label {
+            display: block;
+            color: #89847d;
+            font-size: clamp(1rem, 1.35vw, 1.45rem);
+            font-weight: 900;
+            letter-spacing: -.045em;
+            line-height: 1.12;
+        }
+        .dashboard-quick-link:hover .dashboard-quick-link-label,
+        .dashboard-quick-link:focus-visible .dashboard-quick-link-label { color: #75530b; }
+        .dashboard-quick-link-value {
+            display: block;
+            margin-top: .3rem;
+            color: #a07010;
+            font-size: .9rem;
+            font-weight: 800;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+        .dashboard-quick-link-arrow {
+            display: grid;
+            width: 2.1rem;
+            height: 2.1rem;
+            flex: 0 0 2.1rem;
             place-items: center;
-            border: 2px solid #fff;
+            border: 2px solid currentColor;
+            border-radius: 50%;
+            color: #aaa7a1;
+            font-size: .95rem;
+            transition: transform .18s ease, color .18s ease;
+        }
+        .dashboard-quick-link:hover .dashboard-quick-link-arrow,
+        .dashboard-quick-link:focus-visible .dashboard-quick-link-arrow {
+            color: #a07010;
+            transform: translateX(2px);
+        }
+        .dashboard-quick-link-badge {
+            display: inline-grid;
+            min-width: 1.25rem;
+            height: 1.25rem;
+            margin-left: .3rem;
+            padding: 0 .25rem;
+            place-items: center;
             border-radius: 999px;
             background: #dc3545;
             color: #fff;
-            font-size: .8rem;
-            font-weight: 700;
-            box-shadow: 0 2px 6px rgba(0,0,0,.2);
+            font-size: .7rem;
+            font-weight: 800;
+            vertical-align: middle;
         }
-        .dashboard-panel {
-            border: 1px solid rgba(160,112,16,.38) !important;
-            border-top: 4px solid var(--gold) !important;
-            border-radius: 14px !important;
-            background: linear-gradient(145deg, #fff, #fffdf6) !important;
-            box-shadow: 0 8px 24px rgba(60,43,10,.14) !important;
+        @media (max-width: 1199.98px) {
+            .dashboard-quick-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .dashboard-quick-link:nth-child(3n) { border-right: 0; }
+            .dashboard-quick-link:nth-child(-n+3) { border-bottom: 1px solid #d5d2cc; }
         }
+        @media (max-width: 767.98px) {
+            .dashboard-quick-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .dashboard-quick-link,
+            .dashboard-quick-link:nth-child(3n) { border-right: 1px solid #d5d2cc; }
+            .dashboard-quick-link:nth-child(2n),
+            .dashboard-quick-link:last-child { border-right: 0; }
+            .dashboard-quick-link:nth-child(-n+4) { border-bottom: 1px solid #d5d2cc; }
+            .dashboard-quick-link:last-child { grid-column: 1 / -1; }
+        }
+        @media (max-width: 575.98px) {
+            .dashboard-quick-links { padding: .2rem .35rem; }
+            .dashboard-quick-link { padding: .9rem .55rem; }
+            .dashboard-quick-link-label { font-size: 1rem; }
+            .dashboard-quick-link-arrow { width: 1.8rem; height: 1.8rem; flex-basis: 1.8rem; }
+        }
+        .dashboard-disclosure { display: block; }
+        .dashboard-disclosure > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1.15rem 0;
+            border-bottom: 1px solid rgba(48,40,23,.32);
+            cursor: pointer;
+            list-style: none;
+        }
+        .dashboard-disclosure > summary::-webkit-details-marker { display: none; }
+        .dashboard-disclosure[open] > .card-body,
+        .dashboard-disclosure[open] > .dashboard-intro-preview-body {
+            padding: clamp(1.25rem, 3vw, 2rem) !important;
+            background: #e9e3d5;
+        }
+        .dashboard-disclosure-summary-title { margin: 0; color: #302817; }
+        .dashboard-disclosure-summary-description { margin: .25rem 0 0; color: #71634a; }
+        .dashboard-disclosure-toggle {
+            display: grid;
+            width: 2.5rem;
+            height: 2.5rem;
+            flex: 0 0 2.5rem;
+            place-items: center;
+            border: 1px solid rgba(160,112,16,.4);
+            border-radius: 50%;
+            color: #8c650f;
+            font-size: 1rem;
+        }
+        .dashboard-disclosure-toggle .fa-minus { display: none; }
+        .dashboard-disclosure[open] .dashboard-disclosure-toggle .fa-plus { display: none; }
+        .dashboard-disclosure[open] .dashboard-disclosure-toggle .fa-minus { display: block; }
         .dashboard-metric-card {
-            border: 1px solid rgba(160,112,16,.35) !important;
-            border-left: 4px solid var(--gold) !important;
-            border-radius: 12px !important;
-            background: linear-gradient(135deg, #fffdf7, #f8f0dc) !important;
-            box-shadow: 0 4px 14px rgba(60,43,10,.1);
+            min-height: 88px;
+            padding: .25rem 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none;
+        }
+        #visitorAnalytics .table thead th {
+            border-bottom-color: #d8c28c;
+            background: #f8f0dc;
+            color: #403821;
+        }
+        #visitorAnalytics .table tbody tr:nth-child(even) td {
+            background: #fffaf0;
         }
         .review-card { background: var(--card); color: #f8f5ed; border: 1px solid rgba(200,150,30,.25); }
         .btn-gold { background: var(--gold); border-color: var(--gold); color: #fff; }
         .btn-gold:hover { background: var(--gold-dark); border-color: var(--gold-dark); color: #fff; }
         @media (max-width: 576px) {
-            .admin-hero .carousel-bg { height: 250px; }
-            .admin-hero .carousel-caption-custom h1 { font-size: 1.2rem; }
+            .admin-hero .carousel-bg { height: 320px; }
+            .admin-hero .carousel-caption-custom h1 { font-size: 1.35rem; }
+            .admin-hero-indicators { gap: .7rem; }
+            .admin-artifact-search .input-group { flex-basis: 100%; }
+            .admin-artifact-search .form-select { width: 100%; }
         }
         @media print {
             @page { size: A4 landscape; margin: 10mm; }
             body * { visibility: hidden !important; }
+            #buildingConditionPanel:not([open]) > .card-body { display: block !important; }
             #buildingConditionPrintReport,
             #buildingConditionPrintReport * { visibility: visible !important; }
             #buildingConditionPrintReport {
@@ -650,29 +789,29 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
 <body>
     <nav class="navbar navbar-expand-lg admin-nav">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="index.php" style="font-family:'Noto Sans','Segoe UI',Arial,sans-serif">Bảo tàng Văn hóa Dân tộc Khmer</a>
-            <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#adminNav" aria-controls="adminNav" aria-expanded="false" aria-label="Mở menu">
+            <a class="navbar-brand fw-bold" href="index.php" style="font-family:'Noto Sans','Segoe UI',Arial,sans-serif" data-machine-translate>Bảo tàng Văn hóa Dân tộc Khmer</a>
+            <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#adminNav" aria-controls="adminNav" aria-expanded="false" aria-label="Mở menu" data-machine-translate-attribute="aria-label">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="adminNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fas fa-user-shield me-1"></i>Admin
+                            <i class="fas fa-user-shield me-1"></i><span data-machine-translate>Admin</span>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="profile.php"><i class="fas fa-id-card me-2 text-warning"></i>Thông tin tài khoản</a></li>
+                            <li><a class="dropdown-item" href="profile.php"><i class="fas fa-id-card me-2 text-warning"></i><span data-machine-translate>Thông tin tài khoản</span></a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form method="post" action="logout.php" class="m-0">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                                    <button class="dropdown-item" type="submit"><i class="fas fa-sign-out-alt me-2 text-warning"></i>Đăng xuất</button>
+                                    <button class="dropdown-item" type="submit"><i class="fas fa-sign-out-alt me-2 text-warning"></i><span data-machine-translate>Đăng xuất</span></button>
                                 </form>
                             </li>
                         </ul>
                     </li>
                     <li class="nav-item d-flex justify-content-end">
-                        <label class="visually-hidden" for="adminSiteLanguage">Chọn ngôn ngữ</label>
+                        <label class="visually-hidden" for="adminSiteLanguage" data-machine-translate>Chọn ngôn ngữ</label>
                         <select id="adminSiteLanguage" class="form-select form-select-sm w-auto" data-site-language aria-label="Chọn ngôn ngữ">
                             <option value="vi">Tiếng Việt</option>
                             <option value="en">English</option>
@@ -709,7 +848,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     <?php if ($slideImage): ?><img class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" src="<?= htmlspecialchars($slideImage, ENT_QUOTES, 'UTF-8') ?>" alt=""><?php else: ?><div class="position-absolute top-0 start-0 w-100 h-100" style="background:linear-gradient(135deg,#6b5215,#c8961e)"></div><?php endif; ?>
                     <div class="carousel-overlay"></div>
                     <div class="carousel-caption-custom">
-                        <h1 class="fw-bold text-white mb-2 shadow-sm" data-machine-translate style="font-size: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
+                                <h1 class="fw-bold text-white mb-2 shadow-sm" data-machine-translate>
     					<?= htmlspecialchars($slide['content'] ?? '', ENT_QUOTES, 'UTF-8') ?>
 						</h1>
                         <?php if ($slideIndex === 0): ?>
@@ -723,24 +862,33 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         <?php if ($slides->num_rows > 1): ?>
             <button class="carousel-control-prev" type="button" data-bs-target="#adminHero" data-bs-slide="prev" aria-label="Banner trước">
                 <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Banner trước</span>
+                <span class="visually-hidden" data-machine-translate>Banner trước</span>
             </button>
             <button class="carousel-control-next" type="button" data-bs-target="#adminHero" data-bs-slide="next" aria-label="Banner tiếp theo">
                 <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Banner tiếp theo</span>
+                <span class="visually-hidden" data-machine-translate>Banner tiếp theo</span>
             </button>
+            <div class="carousel-indicators admin-hero-indicators">
+                <?php for ($indicatorIndex = 0; $indicatorIndex < $slides->num_rows; $indicatorIndex++): ?>
+                    <button type="button" data-bs-target="#adminHero" data-bs-slide-to="<?= $indicatorIndex ?>"
+                            class="<?= $indicatorIndex === 0 ? 'active' : '' ?>"
+                            aria-current="<?= $indicatorIndex === 0 ? 'true' : 'false' ?>"
+                            aria-label="Chuyển đến ảnh <?= $indicatorIndex + 1 ?>"
+                            data-machine-translate-attribute="aria-label"></button>
+                <?php endfor; ?>
+            </div>
         <?php endif; ?>
         <div class="hero-manage-actions">
             <a href="slides.php" class="btn btn-outline-light btn-sm">
-                <i class="fas fa-images me-1"></i>Quản lý banner
+                <i class="fas fa-images me-1"></i><span data-machine-translate>Quản lý banner</span>
             </a>
         </div>
     </div>
     <?php else: ?>
     <div class="admin-hero-empty d-flex flex-column justify-content-center align-items-center text-center text-white p-4">
-        <h1 class="h3 fw-bold mb-3">Chưa có banner trang chủ</h1>
+        <h1 class="h3 fw-bold mb-3" data-machine-translate>Chưa có banner trang chủ</h1>
         <a href="slides.php" class="btn btn-light">
-            <i class="fas fa-plus me-1"></i>Thêm banner
+            <i class="fas fa-plus me-1"></i><span data-machine-translate>Thêm banner</span>
         </a>
     </div>
     <?php endif; ?>
@@ -748,84 +896,88 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
     <main class="container py-4">
         <?php if ($dashboardMessage !== ''): ?>
             <div class="alert alert-<?= htmlspecialchars($dashboardMessageType, ENT_QUOTES, 'UTF-8') ?>" role="status">
-                <?= htmlspecialchars($dashboardMessage, ENT_QUOTES, 'UTF-8') ?>
+                <span data-machine-translate><?= htmlspecialchars($dashboardMessage, ENT_QUOTES, 'UTF-8') ?></span>
             </div>
         <?php endif; ?>
-        <div class="row g-3 mb-5">
-            <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="card-body"><div class="small text-secondary">Sự kiện</div><div class="fs-3 fw-bold"><?= (int) $event_count ?></div></div></div></div>
-            <div class="col-6 col-xl-3"><div class="card stat-card h-100"><div class="card-body"><div class="small text-secondary">Hiện vật</div><div class="fs-3 fw-bold"><?= (int) $artifact_count ?></div></div></div></div>
-            <div class="col-6 col-xl-3">
-                <div class="card stat-card h-100 position-relative">
-                    <?php if ($unreadReviewCount > 0): ?>
-                        <span class="stat-notification-badge" aria-label="<?= $unreadReviewCount ?> đánh giá mới chưa xem"><?= $unreadReviewCount ?></span>
-                    <?php endif; ?>
-                    <div class="card-body">
-                        <div class="small text-secondary">Đánh giá</div>
-                        <div class="fs-3 fw-bold"><?= (int) $review_count ?></div>
-                        <div class="d-flex justify-content-end">
-                            <a class="btn btn-sm btn-outline-warning mt-2 small" href="manage_content.php?type=reviews">
-                                <i class="fas fa-star me-1"></i>Quản lý đánh giá
-                            </a>
-                        </div>
-                    </div>
+        <nav class="dashboard-quick-links" aria-label="Điều hướng nhanh trong quản trị" data-machine-translate-attribute="aria-label">
+            <a class="dashboard-quick-link" href="manage_content.php?type=events">
+                <span>
+                    <span class="dashboard-quick-link-label" data-machine-translate>Sự kiện</span>
+                    <span class="dashboard-quick-link-value"><?= (int) $event_count ?></span>
+                </span>
+                <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
+            <a class="dashboard-quick-link" href="manage_content.php?type=artifacts">
+                <span>
+                    <span class="dashboard-quick-link-label" data-machine-translate>Hiện vật</span>
+                    <span class="dashboard-quick-link-value"><?= (int) $artifact_count ?></span>
+                </span>
+                <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
+            <a class="dashboard-quick-link" href="manage_content.php?type=reviews">
+                <span>
+                    <span class="dashboard-quick-link-label" data-machine-translate>Đánh giá</span>
+                    <span class="dashboard-quick-link-value">
+                        <?= (int) $review_count ?>
+                        <?php if ($unreadReviewCount > 0): ?>
+                            <span class="dashboard-quick-link-badge" aria-label="<?= $unreadReviewCount ?> đánh giá mới chưa xem" data-machine-translate-attribute="aria-label"><?= $unreadReviewCount ?></span>
+                        <?php endif; ?>
+                    </span>
+                </span>
+                <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
+            <a class="dashboard-quick-link" href="visit_registrations.php">
+                <span>
+                    <span class="dashboard-quick-link-label" data-machine-translate>Đăng ký</span>
+                    <span class="dashboard-quick-link-value">
+                        <?= (int) $registration_count ?>
+                        <?php if ($unreadRegistrationCount > 0): ?>
+                            <span class="dashboard-quick-link-badge" aria-label="<?= $unreadRegistrationCount ?> đăng ký mới chưa xem" data-machine-translate-attribute="aria-label"><?= $unreadRegistrationCount ?></span>
+                        <?php endif; ?>
+                    </span>
+                </span>
+                <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
+            <a class="dashboard-quick-link" href="footer_settings.php">
+                <span>
+                    <span class="dashboard-quick-link-label" data-machine-translate>Hotline bảo tàng</span>
+                    <span class="dashboard-quick-link-value"><?= htmlspecialchars($adminHotline, ENT_QUOTES, 'UTF-8') ?></span>
+                </span>
+                <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            </a>
+        </nav>
+        <details id="visitorAnalytics" class="dashboard-disclosure mb-5">
+            <summary class="dashboard-disclosure-summary">
+                <div>
+                    <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
+                        <i class="fas fa-chart-line me-2 text-warning" aria-hidden="true"></i>
+                        <span data-machine-translate>Lượt truy cập website</span>
+                    </h2>
                 </div>
-            </div>
-            <div class="col-6 col-xl-3">
-                <div class="card stat-card h-100 position-relative">
-                    <?php if ($unreadRegistrationCount > 0): ?>
-                        <span class="stat-notification-badge" aria-label="<?= $unreadRegistrationCount ?> đăng ký mới chưa xem"><?= $unreadRegistrationCount ?></span>
-                    <?php endif; ?>
-                    <div class="card-body">
-                        <div class="small text-secondary">Đăng ký tham quan</div>
-                        <div class="fs-3 fw-bold"><?= (int) $registration_count ?></div>
-                        <div class="d-flex justify-content-end">
-                            <a class="btn btn-sm btn-outline-warning mt-2 small" href="visit_registrations.php">
-                                <i class="fas fa-clipboard-list me-1"></i>Quản lý đăng ký
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="dashboard-panel d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-4">
-            <div>
-                <i class="fas fa-phone text-warning me-1"></i>
-                <span class="fw-semibold">Hotline bảo tàng:</span>
-                <a class="ms-1" href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', $adminHotline), ENT_QUOTES, 'UTF-8') ?>">
-                    <?= htmlspecialchars($adminHotline, ENT_QUOTES, 'UTF-8') ?>
-                </a>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-sm btn-outline-warning" href="footer_settings.php">
-                    <i class="fas fa-pen me-1"></i>Đổi số hotline
-                </a>
-            </div>
-        </div>
-        <section id="visitorAnalytics" class="card dashboard-panel mb-5">
+                <span class="dashboard-disclosure-toggle" aria-hidden="true">
+                    <i class="fas fa-plus"></i><i class="fas fa-minus"></i>
+                </span>
+            </summary>
             <div class="card-body p-3 p-md-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <div>
-                        <h2 class="h4 fw-bold mb-1" data-machine-translate>Lượt truy cập website</h2>
-                        <p class="text-muted mb-0">Lượt xem trang trong <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?>.</p>
-                    </div>
+                <div class="d-flex justify-content-end mb-3">
                     <form method="get" action="index.php#visitorAnalytics" class="d-flex flex-nowrap gap-2">
-                        <label class="visually-hidden" for="visitorPeriod">Chọn khoảng thời gian lượt truy cập</label>
+                        <label class="visually-hidden" for="visitorPeriod" data-machine-translate>Chọn khoảng thời gian lượt truy cập</label>
                         <select class="form-select w-auto" id="visitorPeriod" name="visitor_period">
                             <?php foreach ($visitorPeriodLabels as $periodValue => $periodLabel): ?>
-                                <option value="<?= htmlspecialchars($periodValue, ENT_QUOTES, 'UTF-8') ?>" <?= $visitorPeriod === $periodValue ? 'selected' : '' ?>>
+                                <option value="<?= htmlspecialchars($periodValue, ENT_QUOTES, 'UTF-8') ?>" data-machine-translate <?= $visitorPeriod === $periodValue ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($periodLabel, ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <button type="submit" class="btn btn-outline-secondary">Xem</button>
+                        <button type="submit" class="btn btn-outline-secondary" data-machine-translate>Xem</button>
                     </form>
                 </div>
                 <?php if (($_GET['visitor_deleted'] ?? '') === '1'): ?>
-                    <div class="alert alert-success py-2" role="status">Đã xóa dữ liệu lượt truy cập trong <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?>.</div>
+                    <div class="alert alert-success py-2" role="status"><span data-machine-translate>Đã xóa dữ liệu lượt truy cập trong <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?>.</span></div>
                 <?php elseif (($_GET['visitor_deleted'] ?? '') === '0'): ?>
-                    <div class="alert alert-info py-2" role="status">Khoảng thời gian đã chọn không có dữ liệu lượt truy cập để xóa.</div>
+                    <div class="alert alert-info py-2" role="status" data-machine-translate>Khoảng thời gian đã chọn không có dữ liệu lượt truy cập để xóa.</div>
                 <?php endif; ?>
-                <div class="row g-3 mb-4">
+                <div class="row g-3 mb-4 dashboard-visitor-metrics">
                     <?php foreach ([
                         ['Lượt xem trang hôm nay', (int) ($visitorToday['page_views'] ?? 0)],
                         ['Tổng lượt xem trang', (int) ($visitorTotal['page_views'] ?? 0)],
@@ -839,7 +991,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     <?php endforeach; ?>
                 </div>
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                    <p class="small text-muted mb-0">Xóa dữ liệu của <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?> sẽ làm giảm tổng lượt xem toàn thời gian.</p>
+                    <p class="small text-muted mb-0"><span data-machine-translate>Xóa dữ liệu của <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?> sẽ làm giảm tổng lượt xem toàn thời gian.</span></p>
                     <form method="post" action="index.php#visitorAnalytics"
                           onsubmit="return confirm('Bạn chắc chắn muốn xóa vĩnh viễn dữ liệu lượt truy cập trong <?= htmlspecialchars($visitorPeriodLabels[$visitorPeriod], ENT_QUOTES, 'UTF-8') ?>? Thao tác này không thể hoàn tác.');">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
@@ -868,12 +1020,20 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     </table>
                 </div>
             </div>
-        </section>
+        </details>
         <section class="row g-4 mb-5">
             <div class="col-12">
-                <div class="card dashboard-panel h-100">
+                <details id="buildingConditionPanel" class="dashboard-disclosure">
+                    <summary class="dashboard-disclosure-summary">
+                        <h2 class="h5 fw-bold dashboard-disclosure-summary-title">
+                            <i class="fas fa-building-circle-exclamation text-warning me-2" aria-hidden="true"></i>
+                            <span data-machine-translate>Tình trạng công trình bảo tàng</span>
+                        </h2>
+                        <span class="dashboard-disclosure-toggle" aria-hidden="true">
+                            <i class="fas fa-plus"></i><i class="fas fa-minus"></i>
+                        </span>
+                    </summary>
                     <div class="card-body p-3 p-md-4">
-                        <h2 class="h5 fw-bold"><i class="fas fa-building-circle-exclamation text-warning me-2"></i><span data-machine-translate>Tình trạng công trình bảo tàng</span></h2>
                         <?php $conditionPreview = admin_image_src($dashboardSettings['building_condition_image'], 'museum-condition'); ?>
                         <?php if ($conditionPreview): ?>
                             <div class="mb-3">
@@ -934,150 +1094,48 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                             <?php endif; ?>
                         </div>
                     </div>
-                </div>
+                </details>
             </div>
         </section>
-        <section class="content-section mb-5">
-            <div class="intro-preview-edit">
-                <a href="museum_intro.php" class="btn btn-outline-light btn-sm">
-                    <i class="fas fa-pen-to-square me-1"></i>Chỉnh sửa giới thiệu
-                </a>
-            </div>
-            <div class="intro-preview-surface">
-                <div class="text-center mb-4">
-                    <div class="intro-preview-eyebrow" data-machine-translate><?= htmlspecialchars($museumIntro['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?></div>
-                    <h3 class="intro-preview-title" data-machine-translate><?= htmlspecialchars($museumIntro['intro_title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                    <p class="intro-preview-lead" data-machine-translate><?= nl2br(htmlspecialchars($museumIntro['intro_lead'], ENT_QUOTES, 'UTF-8')) ?></p>
-                </div>
-
-                <figure class="intro-preview-figure">
-                    <?php $introImage = admin_image_src($museumIntro['intro_image'], 'museum-intro'); ?>
-                    <?php if ($introImage): ?>
-                        <img class="intro-preview-image" src="<?= htmlspecialchars($introImage, ENT_QUOTES, 'UTF-8') ?>"
-                             alt="<?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>">
-                    <?php else: ?>
-                        <div class="intro-preview-image d-flex align-items-center justify-content-center text-white"
-                             style="background:linear-gradient(135deg,#6b5215,#c8961e)">
-                            <i class="fas fa-landmark fa-3x opacity-50"></i>
-                        </div>
-                    <?php endif; ?>
-                    <figcaption class="intro-preview-caption" data-machine-translate><?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?></figcaption>
-                </figure>
-
-                <div class="intro-preview-history">
-                    <h4 data-machine-translate><?= htmlspecialchars($museumIntro['intro_history_title'], ENT_QUOTES, 'UTF-8') ?></h4>
-                    <p data-machine-translate><?= nl2br(htmlspecialchars($museumIntro['intro_history_first'], ENT_QUOTES, 'UTF-8')) ?></p>
-                    <p class="mb-0" data-machine-translate><?= nl2br(htmlspecialchars($museumIntro['intro_history_second'], ENT_QUOTES, 'UTF-8')) ?></p>
-                </div>
-            </div>
-          
-        </section>
-
-        <section class="content-section mb-5">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-                <h2 class="h4 section-heading fw-bold mb-0" data-machine-translate>Sự kiện nổi bật</h2>
-                <div class="d-flex gap-2">
-                    <a href="manage_content.php?type=events" class="btn btn-outline-warning btn-sm">Quản lý tất cả</a>
-                    <a href="manage_content.php?type=events" class="btn btn-gold btn-sm"><i class="fas fa-plus me-1"></i>Thêm sự kiện</a>
-                </div>
-            </div>
-            <form method="get" action="index.php" class="d-flex flex-wrap justify-content-end gap-2 mb-3">
-                <?php if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)): ?>
-                    <input type="hidden" name="lang" value="<?= htmlspecialchars($_GET['lang'], ENT_QUOTES, 'UTF-8') ?>">
-                <?php endif; ?>
-                <input type="hidden" name="featured_artifact_sort" value="<?= htmlspecialchars($featuredArtifactSort, ENT_QUOTES, 'UTF-8') ?>">
-                <label class="visually-hidden" for="adminFeaturedEventStatus" data-machine-translate>Lọc sự kiện theo lịch</label>
-                <select id="adminFeaturedEventStatus" name="featured_event_status" class="form-select border-warning" aria-label="Lọc sự kiện theo lịch" style="width:auto;min-width:220px;">
-                    <option value="all" data-machine-translate <?= $featuredEventStatus === 'all' ? 'selected' : '' ?>>Tất cả sự kiện</option>
-                    <option value="upcoming" data-machine-translate <?= $featuredEventStatus === 'upcoming' ? 'selected' : '' ?>>Sự kiện sắp diễn ra</option>
-                    <option value="ongoing" data-machine-translate <?= $featuredEventStatus === 'ongoing' ? 'selected' : '' ?>>Sự kiện đang diễn ra</option>
-                    <option value="past" data-machine-translate <?= $featuredEventStatus === 'past' ? 'selected' : '' ?>>Sự kiện đã qua</option>
-                </select>
-                <button type="submit" class="btn btn-warning text-white">
-                    <i class="fas fa-filter me-1"></i><span data-machine-translate>Lọc</span>
-                </button>
-            </form>
-            <div class="row g-4">
-                <?php if (!$featuredEvents): ?>
-                    <div class="col-12 text-center text-muted py-4">
-                        <p data-machine-translate><?= (int) $event_count === 0 ? 'Chưa có sự kiện nào.' : 'Không có sự kiện phù hợp với bộ lọc.' ?></p>
+        <section class="mb-5">
+            <details id="museumIntroPreview" class="dashboard-disclosure">
+                <summary class="dashboard-disclosure-summary">
+                    <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
+                        <i class="fas fa-landmark me-2 text-warning" aria-hidden="true"></i>
+                        <span data-machine-translate>Giới thiệu bảo tàng</span>
+                    </h2>
+                    <span class="dashboard-disclosure-toggle" aria-hidden="true">
+                        <i class="fas fa-plus"></i><i class="fas fa-minus"></i>
+                    </span>
+                </summary>
+                <div class="dashboard-intro-preview-body">
+                    <div class="intro-preview-edit">
+                        <a href="museum_intro.php" class="btn btn-gold btn-sm">
+                            <i class="fas fa-pen-to-square me-1"></i><span data-machine-translate>Chỉnh sửa giới thiệu</span>
+                        </a>
                     </div>
-                <?php endif; ?>
-                <?php foreach ($featuredEvents as $event): $eventImage = admin_image_src($event['image'] ?? null, 'events'); ?>
-                <div class="col-lg-3 col-md-6">
-                    <div class="card admin-card h-100 shadow-sm">
-                        <?php if ($eventImage): ?><img class="card-img-top" src="<?= htmlspecialchars($eventImage, ENT_QUOTES, 'UTF-8') ?>" alt=""><?php else: ?><div class="d-flex align-items-center justify-content-center" style="height:180px;background:linear-gradient(135deg,#6b5215,#c8961e)"><i class="fas fa-calendar-star fa-3x text-white opacity-50"></i></div><?php endif; ?>
-                        <div class="card-body d-flex flex-column">
-                            <h3 class="h5 card-title" data-machine-translate><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                           
-                            <div class="d-flex gap-2">
-                                <a href="manage_content.php?type=events&edit=<?= (int) $event['id'] ?>" class="btn btn-outline-warning btn-sm flex-grow-1"><i class="fas fa-edit me-1"></i>Sửa</a>
-                                <form method="post" action="manage_content.php?type=events" data-confirm-message="Bạn có chắc muốn xóa sự kiện này?">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                                    <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $event['id'] ?>">
-                                    <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Xóa sự kiện"><i class="fas fa-trash"></i></button>
-                                </form>
-                            </div>
+                    <div class="intro-preview-surface">
+                        <div class="text-center mb-2">
+                            <div class="intro-preview-eyebrow" data-machine-translate><?= htmlspecialchars($museumIntro['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?></div>
+                            <h3 class="intro-preview-title" data-machine-translate><?= htmlspecialchars($museumIntro['intro_title'], ENT_QUOTES, 'UTF-8') ?></h3>
                         </div>
+
+                        <figure class="intro-preview-figure">
+                            <?php $introImage = admin_image_src($museumIntro['intro_image'], 'museum-intro'); ?>
+                            <?php if ($introImage): ?>
+                                <img class="intro-preview-image" src="<?= htmlspecialchars($introImage, ENT_QUOTES, 'UTF-8') ?>"
+                                     alt="<?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>">
+                            <?php else: ?>
+                                <div class="intro-preview-image d-flex align-items-center justify-content-center text-white"
+                                     style="background:linear-gradient(135deg,#6b5215,#c8961e)">
+                                    <i class="fas fa-landmark fa-3x opacity-50"></i>
+                                </div>
+                            <?php endif; ?>
+                            <figcaption class="intro-preview-caption" data-machine-translate><?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?></figcaption>
+                        </figure>
                     </div>
                 </div>
-                <?php endforeach; ?>
-            </div>
-        </section>
-
-        <section class="content-section mb-5">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-                <h2 class="h4 section-heading fw-bold mb-0" data-machine-translate>Hiện vật nổi bật</h2>
-                <div class="d-flex gap-2">
-                    <a href="manage_content.php?type=artifacts" class="btn btn-outline-warning btn-sm">Quản lý tất cả</a>
-                    <a href="manage_content.php?type=artifacts" class="btn btn-gold btn-sm"><i class="fas fa-plus me-1"></i>Thêm hiện vật</a>
-                </div>
-            </div>
-            <form method="get" action="index.php" class="d-flex flex-wrap justify-content-end gap-2 mb-3">
-                <?php if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)): ?>
-                    <input type="hidden" name="lang" value="<?= htmlspecialchars($_GET['lang'], ENT_QUOTES, 'UTF-8') ?>">
-                <?php endif; ?>
-                <input type="hidden" name="featured_event_status" value="<?= htmlspecialchars($featuredEventStatus, ENT_QUOTES, 'UTF-8') ?>">
-                <label class="visually-hidden" for="adminFeaturedArtifactSort" data-machine-translate>Sắp xếp hiện vật</label>
-                <select id="adminFeaturedArtifactSort" name="featured_artifact_sort" class="form-select border-warning" aria-label="Sắp xếp hiện vật" style="width:auto;min-width:220px;">
-                    <option value="newest" data-machine-translate <?= $featuredArtifactSort === 'newest' ? 'selected' : '' ?>>Mới nhất</option>
-                    <option value="az" data-machine-translate <?= $featuredArtifactSort === 'az' ? 'selected' : '' ?>>A đến Z</option>
-                    <option value="za" data-machine-translate <?= $featuredArtifactSort === 'za' ? 'selected' : '' ?>>Z đến A</option>
-                </select>
-                <button type="submit" class="btn btn-warning text-white">
-                    <i class="fas fa-filter me-1"></i><span data-machine-translate>Lọc</span>
-                </button>
-            </form>
-            <div class="row g-4">
-                <?php while ($artifact = $artifacts->fetch_assoc()):
-                    $artifactImage = admin_image_src($artifact['image'] ?? null, 'artifacts');
-                    $artifactNeedsAttention = ($artifact['deterioration_status'] ?? 'normal') !== 'normal'
-                        || trim((string) ($artifact['deterioration_note'] ?? '')) !== '';
-                ?>
-                <div class="col-lg-3 col-md-6">
-                    <div class="card admin-card h-100 shadow-sm <?= $artifactNeedsAttention ? 'artifact-condition-alert' : 'artifact-condition-normal' ?>">
-                        <?php if ($artifactImage): ?>
-                            <img class="card-img-top artifact-card-image" src="<?= htmlspecialchars($artifactImage, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($artifact['name'], ENT_QUOTES, 'UTF-8') ?>" data-machine-translate-attribute="alt">
-                        <?php else: ?>
-                            <div class="d-flex align-items-center justify-content-center" style="height:280px;background:linear-gradient(135deg,#6b5215,#c8961e)">
-                                <i class="fas fa-image fa-3x text-white opacity-50"></i>
-                            </div>
-                        <?php endif; ?>
-                        <div class="card-body d-flex flex-column justify-content-between">
-                            <h3 class="h6 card-title artifact-card-title text-center" data-machine-translate><?= htmlspecialchars($artifact['name'], ENT_QUOTES, 'UTF-8') ?></h3>
-                            <div class="d-flex gap-2">
-                                <a href="manage_content.php?type=artifacts&edit=<?= (int) $artifact['id'] ?>" class="btn btn-outline-warning btn-sm flex-grow-1"><i class="fas fa-edit me-1"></i>Sửa</a>
-                                <form method="post" action="manage_content.php?type=artifacts" data-confirm-message="Bạn có chắc muốn xóa hiện vật này?">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                                    <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $artifact['id'] ?>">
-                                    <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Xóa hiện vật"><i class="fas fa-trash"></i></button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <?php endwhile; ?>
-            </div>
+            </details>
         </section>
 
     </main>

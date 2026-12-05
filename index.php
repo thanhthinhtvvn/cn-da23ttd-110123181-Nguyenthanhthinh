@@ -37,19 +37,57 @@ $countTables = static function (mysqli $database, string $table, string $fallbac
 };
 $total_artifacts = $countTables($conn, 'artifacts');
 $total_visits    = $countTables($conn, 'visit_registrations');
-$total_reviews   = $countTables($conn, 'reviews');
 $total_events    = $countTables($conn, 'events');
 
-// Sự kiện nổi bật có thể lọc theo lịch giống trang sự kiện.
+// Sự kiện trên trang chủ có thể lọc theo trạng thái và ngày.
 $featuredEventStatusValue = $_GET['featured_event_status'] ?? 'all';
 $featuredEventStatus = is_string($featuredEventStatusValue)
-    && in_array($featuredEventStatusValue, ['upcoming', 'ongoing', 'past'], true)
+    && in_array($featuredEventStatusValue, ['upcoming', 'ongoing', 'past', 'video'], true)
     ? $featuredEventStatusValue
     : 'all';
+$featuredEventCalendarViewValue = $_GET['featured_event_view'] ?? 'day';
+$featuredEventCalendarView = is_string($featuredEventCalendarViewValue)
+    && in_array($featuredEventCalendarViewValue, ['day', 'month'], true)
+    ? $featuredEventCalendarViewValue
+    : 'day';
+$featuredEventDateValue = $_GET['featured_event_date'] ?? date('Y-m-d');
+$featuredEventDate = false;
+if (is_string($featuredEventDateValue) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $featuredEventDateValue)) {
+    $parsedFeaturedEventDate = DateTimeImmutable::createFromFormat('!Y-m-d', $featuredEventDateValue);
+    if ($parsedFeaturedEventDate && $parsedFeaturedEventDate->format('Y-m-d') === $featuredEventDateValue) {
+        $featuredEventDate = $parsedFeaturedEventDate;
+    }
+}
+$featuredEventDateActiveValue = $_GET['featured_event_date_active'] ?? '0';
+$featuredEventDateActive = is_string($featuredEventDateActiveValue)
+    && $featuredEventDateActiveValue === '1'
+    && $featuredEventDate instanceof DateTimeImmutable;
+if (!($featuredEventDate instanceof DateTimeImmutable)) {
+    $featuredEventDate = new DateTimeImmutable('today');
+}
+$featuredEventDateValue = $featuredEventDate->format('Y-m-d');
+$featuredEventMonthValue = $_GET['featured_event_month'] ?? $featuredEventDate->format('Y-m');
+$featuredEventMonth = false;
+if (is_string($featuredEventMonthValue) && preg_match('/^\d{4}-\d{2}$/', $featuredEventMonthValue)) {
+    $parsedFeaturedEventMonth = DateTimeImmutable::createFromFormat('!Y-m', $featuredEventMonthValue);
+    if ($parsedFeaturedEventMonth && $parsedFeaturedEventMonth->format('Y-m') === $featuredEventMonthValue) {
+        $featuredEventMonth = $parsedFeaturedEventMonth;
+    }
+}
+if (!($featuredEventMonth instanceof DateTimeImmutable)) {
+    $featuredEventMonth = $featuredEventDate->modify('first day of this month');
+}
+$featuredEventMonthValue = $featuredEventMonth->format('Y-m');
+$featuredEventMonthStart = $featuredEventMonth->modify('first day of this month')->setTime(0, 0);
+$featuredEventMonthEnd = $featuredEventMonthStart->modify('+1 month');
+$featuredEventDayStart = $featuredEventDate->getTimestamp();
+$featuredEventDayEnd = $featuredEventDate->modify('+1 day')->getTimestamp();
 $featuredEvents = [];
+$featuredUnscheduledEventCount = 0;
 $eventResults = $conn->query('SELECT * FROM events ORDER BY created_at DESC, id DESC');
 if ($eventResults) {
     $nowTimestamp = time();
+    $todayStartTimestamp = strtotime('today');
     while ($event = $eventResults->fetch_assoc()) {
         $startTimestamp = !empty($event['start_at']) ? strtotime($event['start_at']) : false;
         $endTimestamp = !empty($event['end_at']) ? strtotime($event['end_at']) : false;
@@ -57,43 +95,102 @@ if ($eventResults) {
         if ($startTimestamp !== false) {
             if ($startTimestamp > $nowTimestamp) {
                 $eventStatus = 'upcoming';
-            } elseif ($endTimestamp !== false && $endTimestamp < $nowTimestamp) {
+            } elseif (($endTimestamp !== false && $endTimestamp < $nowTimestamp)
+                || ($endTimestamp === false && $startTimestamp < $todayStartTimestamp)) {
                 $eventStatus = 'past';
             } else {
                 $eventStatus = 'ongoing';
             }
+        } else {
+            $featuredUnscheduledEventCount++;
         }
-        if ($featuredEventStatus === 'all' || $eventStatus === $featuredEventStatus) {
+        $eventMatchesDateRange = true;
+        if ($featuredEventDateActive) {
+            $eventMatchesDateRange = $startTimestamp !== false
+                && $startTimestamp < $featuredEventDayEnd
+                && ($endTimestamp !== false
+                    ? $endTimestamp >= $featuredEventDayStart
+                    : $startTimestamp >= $featuredEventDayStart);
+        } elseif ($featuredEventCalendarView === 'month') {
+            $eventMatchesDateRange = $startTimestamp !== false
+                && $startTimestamp < $featuredEventMonthEnd->getTimestamp()
+                && ($endTimestamp !== false
+                    ? $endTimestamp >= $featuredEventMonthStart->getTimestamp()
+                    : $startTimestamp >= $featuredEventMonthStart->getTimestamp());
+        }
+        if ($eventMatchesDateRange
+            && ($featuredEventStatus === 'all' || $eventStatus === $featuredEventStatus)) {
             $featuredEvents[] = $event;
         }
     }
-    $featuredEvents = array_slice($featuredEvents, 0, 4);
+    if ($featuredEventDateActive) {
+        usort($featuredEvents, static function (array $left, array $right): int {
+            return (strtotime($left['start_at']) ?: 0) <=> (strtotime($right['start_at']) ?: 0);
+        });
+    }
 } else {
     error_log('Homepage featured events query failed: ' . $conn->error);
 }
 
 // Hiện vật nổi bật
-$featuredArtifactSortValue = $_GET['featured_artifact_sort'] ?? 'newest';
-$featuredArtifactSort = is_string($featuredArtifactSortValue)
-    && in_array($featuredArtifactSortValue, ['newest', 'az', 'za'], true)
-    ? $featuredArtifactSortValue
-    : 'newest';
-$featuredArtifactOrder = 'a.created_at DESC, a.id DESC';
-if ($featuredArtifactSort === 'az') {
-    $featuredArtifactOrder = 'a.name ASC, a.id ASC';
-} elseif ($featuredArtifactSort === 'za') {
-    $featuredArtifactOrder = 'a.name DESC, a.id DESC';
+$featuredArtifactQueryError = '';
+$featuredEventNavigationParams = [
+    'featured_event_status' => $featuredEventStatus,
+    'featured_event_view' => $featuredEventCalendarView,
+    'featured_event_month' => $featuredEventMonthValue,
+];
+if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)) {
+    $featuredEventNavigationParams['lang'] = $_GET['lang'];
 }
-$artifacts = $conn->query('SELECT a.* FROM artifacts a ORDER BY ' . $featuredArtifactOrder . ' LIMIT 6');
+$featuredEventDayUrl = static function (DateTimeImmutable $day) use ($featuredEventNavigationParams): string {
+    $params = $featuredEventNavigationParams;
+    $params['featured_event_date'] = $day->format('Y-m-d');
+    $params['featured_event_date_active'] = '1';
+    $params['featured_event_view'] = 'day';
+    $params['featured_event_month'] = $day->format('Y-m');
+    return 'index.php?' . http_build_query($params) . '#featured-events';
+};
+$featuredEventAllDaysUrl = static function () use ($featuredEventNavigationParams): string {
+    $params = $featuredEventNavigationParams;
+    $params['featured_event_date'] = date('Y-m-d');
+    $params['featured_event_date_active'] = '0';
+    $params['featured_event_view'] = 'day';
+    return 'index.php?' . http_build_query($params) . '#featured-events';
+};
+$featuredEventMonthUrl = static function (DateTimeImmutable $month) use ($featuredEventNavigationParams): string {
+    $params = $featuredEventNavigationParams;
+    $params['featured_event_month'] = $month->format('Y-m');
+    $params['featured_event_date'] = $month->format('Y-m-01');
+    $params['featured_event_date_active'] = '0';
+    $params['featured_event_view'] = 'month';
+    return 'index.php?' . http_build_query($params) . '#featured-events';
+};
+$featuredEventAllMonthDaysUrl = static function () use ($featuredEventNavigationParams, $featuredEventMonthStart): string {
+    $params = $featuredEventNavigationParams;
+    $params['featured_event_date'] = $featuredEventMonthStart->format('Y-m-d');
+    $params['featured_event_date_active'] = '0';
+    $params['featured_event_view'] = 'month';
+    return 'index.php?' . http_build_query($params) . '#featured-events';
+};
+$featuredEventDayOptions = [];
+for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
+    $featuredEventDayOptions[] = $featuredEventDate->modify('+' . $dayOffset . ' day');
+}
+$featuredEventMonthOptions = [];
+for ($monthOffset = 0; $monthOffset < 5; $monthOffset++) {
+    $featuredEventMonthOptions[] = $featuredEventMonth->modify('+' . $monthOffset . ' month');
+}
+$artifactQuery = 'SELECT a.* FROM artifacts a ORDER BY a.created_at DESC, a.id DESC LIMIT 3';
+$artifacts = $conn->query($artifactQuery);
 if (!$artifacts) {
-    $artifacts = $conn->query('SELECT 1 AS empty_result WHERE 1 = 0');
+    error_log('Homepage featured artifacts query failed: ' . $conn->error);
+    $featuredArtifactQueryError = 'Không thể tải danh sách hiện vật từ CSDL lúc này.';
 }
-
-// Đánh giá mới nhất
-$reviews = $conn->query("SELECT r.*, COALESCE(NULLIF(TRIM(r.guest_name), ''), 'Khách') AS full_name FROM reviews r
-                         ORDER BY r.created_at DESC LIMIT 3");
-if (!$reviews) {
-    $reviews = $conn->query('SELECT 1 AS empty_result WHERE 1 = 0');
+$featuredArtifactItems = [];
+if ($artifacts) {
+    while ($artifact = $artifacts->fetch_assoc()) {
+        $featuredArtifactItems[] = $artifact;
+    }
 }
 
 // Slides trang chủ
@@ -103,6 +200,38 @@ if ($mediaTable && $mediaTable->num_rows > 0) {
 } else {
     // Tương thích database cũ chưa có cột table: hiển thị các ảnh hiện có làm banner trang chủ.
     $slides = $conn->query("SELECT id, content, url FROM media ORDER BY id ASC LIMIT 5");
+}
+$featuredEventVideos = [];
+if ($mediaTable && $mediaTable->num_rows > 0) {
+    $eventVideoResult = $conn->query(
+        "SELECT content, url FROM media WHERE `table` = 'event_video' ORDER BY id DESC"
+    );
+    if (!$eventVideoResult) {
+        error_log('Homepage featured event video query failed: ' . $conn->error);
+    } else {
+        while ($videoRow = $eventVideoResult->fetch_assoc()) {
+            $rawVideoUrl = trim((string) ($videoRow['url'] ?? ''));
+            $videoSource = '';
+            if (filter_var($rawVideoUrl, FILTER_VALIDATE_URL)) {
+                $videoScheme = strtolower((string) parse_url($rawVideoUrl, PHP_URL_SCHEME));
+                if (in_array($videoScheme, ['http', 'https'], true)) {
+                    $videoSource = $rawVideoUrl;
+                }
+            } else {
+                $videoPath = ltrim(str_replace('\\', '/', $rawVideoUrl), '/');
+                if (preg_match('#^uploads/videos/[A-Za-z0-9._-]+\.(?:mp4|webm|ogv)$#i', $videoPath)
+                    && is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $videoPath))) {
+                    $videoSource = $videoPath;
+                }
+            }
+            if ($videoSource !== '') {
+                $featuredEventVideos[] = [
+                    'content' => trim((string) ($videoRow['content'] ?? '')),
+                    'video_src' => $videoSource,
+                ];
+            }
+        }
+    }
 }
 $slides_arr = [];
 if ($slides && $slides->num_rows > 0) {
@@ -117,6 +246,7 @@ $museumIntroSettings = [
     'intro_lead' => 'Nơi lưu giữ và giới thiệu những giá trị văn hóa đặc sắc của đồng bào Khmer.',
     'intro_image' => 'images/slide1.jpg',
     'intro_image_caption' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
+    'history_image' => '',
     'intro_history_title' => 'Lịch sử hình thành và sứ mệnh',
     'intro_history_first' => 'Bảo tàng được hình thành với mong muốn gìn giữ, nghiên cứu và giới thiệu di sản văn hóa Khmer Nam Bộ...',
     'intro_history_second' => 'Thông qua các hiện vật và không gian trưng bày...',
@@ -137,6 +267,20 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             }
         }
     }
+}
+$storedIntroImage = str_replace('\\', '/', trim((string) $museumIntroSettings['intro_image']));
+$museumIntroImageSrc = '';
+if (preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|gif|webp)$#i', $storedIntroImage)
+    && is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $storedIntroImage))) {
+    $museumIntroImageSrc = $storedIntroImage;
+} elseif (is_file(__DIR__ . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR . 'slide1.jpg')) {
+    $museumIntroImageSrc = 'images/slide1.jpg';
+}
+$storedHistoryImage = str_replace('\\', '/', trim((string) $museumIntroSettings['history_image']));
+$museumHistoryImageSrc = '';
+if (preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|gif|webp)$#i', $storedHistoryImage)
+    && is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $storedHistoryImage))) {
+    $museumHistoryImageSrc = $storedHistoryImage;
 }
 $virtualTourImageSrc = '';
 $googleMapsTourEmbedUrl = 'https://www.google.com/maps?layer=c&cbll=9.9161858,106.3050168&cbp=12,348.48,,0,0&output=svembed';
@@ -162,9 +306,9 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 ?>
 
 <style>
-    /* Cố định chiều cao khung slide và hiển thị ảnh nền sắc nét trên mọi thiết bị */
+    /* Giữ banner lớn như ảnh mẫu nhưng co giãn theo chiều cao màn hình. */
     #heroCarousel .carousel-item {
-        height: 520px;
+        height: clamp(520px, 70vh, 760px);
         background-color: #1a1612;
     }
     #heroCarousel .carousel-bg {
@@ -196,26 +340,92 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         object-fit: cover;
         object-position: center center;
     }
+    #heroCarousel .hero-timeline-indicators {
+        right: 0;
+        bottom: 1rem;
+        left: 0;
+        z-index: 6;
+        display: flex;
+        width: min(78%, 620px);
+        justify-content: center;
+        margin: 0 auto;
+        padding: 0;
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target] {
+        position: relative;
+        flex: 1 1 80px;
+        width: auto;
+        height: 34px;
+        margin: 0;
+        border: 0;
+        background: transparent;
+        opacity: 1;
+        text-indent: 0;
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target]::before {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 100%;
+        border-top: 2px dotted rgba(255, 255, 255, .9);
+        content: "";
+        transform: translateY(-50%);
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target]:last-child::before {
+        display: none;
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target]::after {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 11px;
+        height: 11px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .55);
+        content: "";
+        transform: translate(-50%, -50%);
+        transition: width .2s ease, height .2s ease, background .2s ease, box-shadow .2s ease;
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target].active::after {
+        width: 16px;
+        height: 16px;
+        background: #C8961E;
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, .25);
+    }
+    #heroCarousel .hero-timeline-indicators [data-bs-target]:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
     @media (max-width: 991.98px) {
         #heroCarousel .carousel-item {
-            height: 420px;
+            height: clamp(420px, 62vh, 620px);
         }
     }
     @media (max-width: 575.98px) {
         #heroCarousel .carousel-item {
-            height: 280px;
+            height: clamp(320px, 55vh, 440px);
         }
         #heroCarousel .carousel-caption-custom h1 {
             font-size: 0.95rem !important;
+        }
+        #heroCarousel .hero-timeline-indicators {
+            bottom: .6rem;
+            width: min(82%, 420px);
+        }
+        #heroCarousel .hero-timeline-indicators [data-bs-target] {
+            flex-basis: 54px;
+            height: 30px;
         }
     }
 </style>
 
 <?php if (!empty($slides_arr)): ?>
 <div id="heroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="4000">
-    <div class="carousel-indicators">
+    <div class="carousel-indicators hero-timeline-indicators">
         <?php foreach ($slides_arr as $i => $s): ?>
         <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<?= $i ?>"
+            aria-label="Chuyển đến banner <?= $i + 1 ?>"
             <?= $i === 0 ? 'class="active" aria-current="true"' : '' ?>></button>
         <?php endforeach; ?>
     </div>
@@ -267,49 +477,88 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 <section class="museum-intro py-5">
     <div class="container">
         <div class="museum-intro-content mx-auto">
-            <div class="text-center mb-4">
+            <header class="museum-intro-heading text-center mb-4">
                 <span class="museum-intro-eyebrow text-muted fw-bold" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?></span>
-            <div class="d-flex flex-wrap justify-content-center align-items-center mt-2 mb-3">
-                <h2 class="museum-intro-title fw-bold mb-0" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_title'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <button type="button" class="btn btn-outline-warning rounded-circle museum-narration-button" id="museumNarrationButton"
-                        data-mode="<?= htmlspecialchars($narrationMode, ENT_QUOTES, 'UTF-8') ?>"
-                        data-audio-vi="<?= htmlspecialchars($narrationAudio['vi'], ENT_QUOTES, 'UTF-8') ?>"
-                        data-audio-en="<?= htmlspecialchars($narrationAudio['en'], ENT_QUOTES, 'UTF-8') ?>"
-                        data-audio-km="<?= htmlspecialchars($narrationAudio['km'], ENT_QUOTES, 'UTF-8') ?>"
-                        aria-label="Nghe thuyết minh" title="Nghe thuyết minh">
-                    <i class="fas fa-volume-high" aria-hidden="true"></i>
-                </button>
-            </div>
-                <p class="museum-intro-lead" data-machine-translate style="white-space:pre-line;"><?= htmlspecialchars($museumIntroSettings['intro_lead'], ENT_QUOTES, 'UTF-8') ?></p>
+                <div class="d-flex flex-wrap justify-content-center align-items-center mt-2">
+                    <h2 class="museum-intro-title fw-bold mb-0" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_title'], ENT_QUOTES, 'UTF-8') ?></h2>
+                    <button type="button" class="btn btn-outline-warning rounded-circle museum-narration-button" id="museumNarrationButton"
+                            data-mode="<?= htmlspecialchars($narrationMode, ENT_QUOTES, 'UTF-8') ?>"
+                            data-audio-vi="<?= htmlspecialchars($narrationAudio['vi'], ENT_QUOTES, 'UTF-8') ?>"
+                            data-audio-en="<?= htmlspecialchars($narrationAudio['en'], ENT_QUOTES, 'UTF-8') ?>"
+                            data-audio-km="<?= htmlspecialchars($narrationAudio['km'], ENT_QUOTES, 'UTF-8') ?>"
+                            aria-label="Nghe thuyết minh" title="Nghe thuyết minh">
+                        <i class="fas fa-volume-high" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </header>
             <audio id="museumNarrationAudio" preload="none"></audio>
             <div id="museumNarrationStatus" class="small text-muted text-center" role="status" aria-live="polite"></div>
-            </div>
 
-            <figure class="museum-intro-figure text-center">
-                <?php if ($virtualTourImageSrc !== ''): ?>
-                    <div id="museumTourViewer" class="rounded-4 overflow-hidden shadow"
-                         data-panorama="<?= htmlspecialchars($virtualTourImageSrc, ENT_QUOTES, 'UTF-8') ?>"
-                         style="height:clamp(280px, 55vw, 560px);background:#171613"
-                         role="img" aria-label="Tham quan ảo 360 độ"></div>
-                    <p id="museumTourStatus" class="small text-danger text-center mt-2 d-none" role="status" aria-live="polite"></p>
-                <?php else: ?>
-                    <div class="museum-tour-map-frame rounded-4 overflow-hidden shadow">
-                        <iframe
-                            src="<?= htmlspecialchars($googleMapsTourEmbedUrl, ENT_QUOTES, 'UTF-8') ?>"
-                            title="Tham quan ảo 360 độ xung quanh Bảo tàng Văn hóa Dân tộc Khmer"
-                            style="display:block;width:100%;height:clamp(280px, 55vw, 560px);border:0"
-                            allowfullscreen
-                            allow="accelerometer; gyroscope; xr-spatial-tracking"
-                            loading="lazy"
-                            referrerpolicy="strict-origin-when-cross-origin">
-                        </iframe>
-                        <a href="https://maps.app.goo.gl/WqVGrAo7fPkNi5PY6"
-                           class="museum-tour-map-link btn btn-sm"
-                           target="_blank" rel="noopener noreferrer" data-machine-translate>Mở trên Google Maps</a>
-                    </div>
-                <?php endif; ?>
-                <figcaption class="museum-intro-caption text-muted mt-2 small" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?></figcaption>
-            </figure>
+            <div class="museum-intro-gallery">
+                <div class="museum-intro-gallery-item">
+                    <?php if ($museumIntroImageSrc !== ''): ?>
+                        <figure class="museum-intro-photo mb-0">
+                            <img src="<?= htmlspecialchars($museumIntroImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                 alt="<?= htmlspecialchars($museumIntroSettings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>"
+                                 data-machine-translate-attribute="alt">
+                            <figcaption class="museum-intro-caption text-muted small" data-machine-translate>
+                                <?= htmlspecialchars($museumIntroSettings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>
+                            </figcaption>
+                        </figure>
+                    <?php else: ?>
+                        <div class="museum-intro-photo-placeholder" role="img" aria-label="Ảnh giới thiệu bảo tàng chưa được tải lên">
+                            <i class="fas fa-image" aria-hidden="true"></i>
+                            <span data-machine-translate>Ảnh giới thiệu bảo tàng chưa được tải lên</span>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="museum-intro-gallery-item">
+                    <figure class="museum-history-photo museum-tour-card mb-0">
+                        <div id="museumTourVirtualPanel" class="museum-tour-visual">
+                        <?php if ($virtualTourImageSrc !== ''): ?>
+                            <div id="museumTourViewer" class="museum-tour-viewer"
+                                 data-panorama="<?= htmlspecialchars($virtualTourImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                 role="img" aria-label="Tham quan ảo 360 độ"></div>
+                            <p id="museumTourStatus" class="museum-tour-status small text-danger text-center d-none" role="status" aria-live="polite"></p>
+                        <?php else: ?>
+                            <div class="museum-tour-map-frame">
+                                <iframe
+                                    src="<?= htmlspecialchars($googleMapsTourEmbedUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                    title="Tham quan ảo 360 độ xung quanh Bảo tàng Văn hóa Dân tộc Khmer"
+                                    allowfullscreen
+                                    allow="accelerometer; gyroscope; xr-spatial-tracking"
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin">
+                                </iframe>
+                                <a href="https://maps.app.goo.gl/WqVGrAo7fPkNi5PY6"
+                                   class="museum-tour-map-link btn btn-sm"
+                                   target="_blank" rel="noopener noreferrer" data-machine-translate>Mở trên Google Maps</a>
+                            </div>
+                        <?php endif; ?>
+                        </div>
+                        <?php if ($museumHistoryImageSrc !== ''): ?>
+                            <div id="museumTourHistoryPanel" class="museum-tour-visual d-none">
+                                <img class="museum-tour-history-image"
+                                     src="<?= htmlspecialchars($museumHistoryImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                     alt="<?= htmlspecialchars($museumIntroSettings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?>"
+                                     data-machine-translate-attribute="alt">
+                            </div>
+                            <div class="museum-tour-view-switch" role="group" aria-label="Chế độ hiển thị" data-machine-translate-attribute="aria-label">
+                                <button type="button" class="is-active" data-museum-tour-mode="virtual" aria-pressed="true" data-machine-translate>Tham quan ảo</button>
+                                <button type="button" data-museum-tour-mode="history" aria-pressed="false" data-machine-translate>Ảnh tư liệu</button>
+                            </div>
+                        <?php endif; ?>
+                        <figcaption class="museum-intro-caption museum-tour-caption text-muted small">
+                            <span id="museumTourVirtualCaption" data-machine-translate>
+                                <?= htmlspecialchars($museumIntroSettings['virtual_tour_title'] ?? 'Tham quan ảo 360°', ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                            <?php if ($museumHistoryImageSrc !== ''): ?>
+                                <span id="museumTourHistoryCaption" class="d-none" data-machine-translate>Ảnh tư liệu</span>
+                            <?php endif; ?>
+                        </figcaption>
+                    </figure>
+                </div>
+            </div>
             <?php if ($virtualTourImageSrc !== ''): ?>
             <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
             <script>
@@ -337,16 +586,46 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             })();
             </script>
             <?php endif; ?>
+            <?php if ($museumHistoryImageSrc !== ''): ?>
+            <script>
+            (() => {
+                const virtualPanel = document.getElementById('museumTourVirtualPanel');
+                const historyPanel = document.getElementById('museumTourHistoryPanel');
+                const virtualCaption = document.getElementById('museumTourVirtualCaption');
+                const historyCaption = document.getElementById('museumTourHistoryCaption');
+                const modeButtons = document.querySelectorAll('[data-museum-tour-mode]');
+                if (!virtualPanel || !historyPanel || !virtualCaption || !historyCaption) return;
+                modeButtons.forEach((button) => {
+                    button.addEventListener('click', () => {
+                        const showHistory = button.dataset.museumTourMode === 'history';
+                        virtualPanel.classList.toggle('d-none', showHistory);
+                        historyPanel.classList.toggle('d-none', !showHistory);
+                        virtualCaption.classList.toggle('d-none', showHistory);
+                        historyCaption.classList.toggle('d-none', !showHistory);
+                        if (!showHistory) window.dispatchEvent(new Event('resize'));
+                        modeButtons.forEach((modeButton) => {
+                            const isActive = modeButton === button;
+                            modeButton.classList.toggle('is-active', isActive);
+                            modeButton.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                        });
+                    });
+                });
+            })();
+            </script>
+            <?php endif; ?>
 
-            <div class="museum-intro-history mt-4">
-                <h3 data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                <p data-machine-translate style="white-space:pre-line;"><?= htmlspecialchars($museumIntroSettings['intro_history_first'], ENT_QUOTES, 'UTF-8') ?></p>
-                <p class="mb-0" data-machine-translate style="white-space:pre-line;"><?= htmlspecialchars($museumIntroSettings['intro_history_second'], ENT_QUOTES, 'UTF-8') ?></p>
-                
-				</div>
+            <div class="visually-hidden" aria-hidden="true">
+                <p class="museum-intro-lead" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_lead'], ENT_QUOTES, 'UTF-8') ?></p>
+                <div class="museum-intro-history">
+                    <h3 data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <p data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_history_first'], ENT_QUOTES, 'UTF-8') ?></p>
+                    <p data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_history_second'], ENT_QUOTES, 'UTF-8') ?></p>
+                </div>
+            </div>
             </div>
         </div>
 </section>
+</div>
 <script>
 (() => {
     const button = document.getElementById('museumNarrationButton');
@@ -499,70 +778,476 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .homepage-heritage-background {
         position: relative;
         isolation: isolate;
-        background-color: #f7f4ec;
+        background-color: #fff;
     }
     .homepage-heritage-background::before {
-        content: "";
-        position: absolute;
-        inset: -6px 0;
-        z-index: -1;
-        background-image:
-            linear-gradient(rgba(255, 255, 255, .48), rgba(255, 255, 255, .58)),
-            url("images/museum-intro-background.jpg");
-        background-position: center, center 55%;
-        background-size: 100% 100%, cover;
-        background-repeat: no-repeat, no-repeat;
-        background-attachment: scroll, fixed;
-        filter: blur(3px);
-        pointer-events: none;
-    }
-    @media (max-width: 767.98px) {
-        .homepage-heritage-background::before {
-            background-image:
-                linear-gradient(rgba(255, 255, 255, .54), rgba(255, 255, 255, .62)),
-                url("images/museum-intro-background.jpg");
-            background-position: center, center 55%;
-            background-size: 100% 100%, cover;
-            filter: blur(2px);
-        }
+        display: none;
     }
     .homepage-featured-section {
+        background: #f7f1df;
+        border-top: 1px solid rgba(200, 150, 30, .18);
+        border-bottom: 1px solid rgba(200, 150, 30, .18);
+    }
+    .featured-events-heading {
+        position: relative;
+        display: inline-block;
+        padding-bottom: 0;
+    }
+    .featured-events-heading::after {
+        content: none;
+    }
+    .featured-section-heading {
+        color: #302817 !important;
+        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+        font-size: clamp(2.1rem, 4vw, 3.35rem) !important;
+        font-weight: 800 !important;
+        letter-spacing: normal;
+        line-height: 1.08;
+    }
+    .featured-calendar-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+        max-width: 1120px;
+        margin: 0 auto 2.6rem;
+        padding: 0 0 .45rem;
+        border-bottom: 1px solid rgba(23, 22, 19, .45);
+    }
+    .featured-calendar-status-filter,
+    .featured-calendar-period-filter {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .65rem;
+        min-height: 46px;
+        color: #96938c;
+        font-size: 1rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .featured-calendar-select-wrap {
+        position: relative;
+        display: inline-flex;
+        min-width: 180px;
+        border-bottom: 4px solid #171613;
+    }
+    .featured-calendar-select-wrap::after {
+        position: absolute;
+        top: 50%;
+        right: .35rem;
+        width: 11px;
+        height: 11px;
+        border-right: 2px solid #171613;
+        border-bottom: 2px solid #171613;
+        content: "";
+        pointer-events: none;
+        transform: translateY(-70%) rotate(45deg);
+    }
+    .featured-calendar-select-wrap select {
+        width: 100%;
+        padding: .25rem 2rem .45rem .45rem;
+        appearance: none;
+        border: 0;
+        border-radius: 0;
+        outline-offset: 3px;
         background: transparent;
+        color: #171613;
+        cursor: pointer;
+        font-size: 1rem;
+        font-weight: 800;
+    }
+    .featured-calendar-view-mode {
+        min-height: 40px;
+        padding: .25rem .45rem .45rem;
+        border: 0;
+        border-bottom: 4px solid #171613;
+        border-radius: 0;
+        outline-offset: 3px;
+        background: transparent;
+        color: #171613;
+        font-size: 1rem;
+        font-weight: 800;
+    }
+    .featured-calendar-view-mode {
+        padding-right: 1.8rem;
+        cursor: pointer;
+    }
+    .featured-calendar-reset {
+        color: #8a620d;
+        font-size: .88rem;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: .2em;
+    }
+    .featured-calendar-day-nav {
+        display: flex;
+        align-items: center;
+        gap: clamp(.5rem, 1.5vw, 1.25rem);
+        max-width: 1240px;
+        margin: 0 auto 2.25rem;
+    }
+    .featured-calendar-arrow {
+        display: inline-flex;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #171613;
+        border-radius: 50%;
+        color: #171613;
+        text-decoration: none;
+        transition: background .2s ease, border-color .2s ease, color .2s ease;
+    }
+    .featured-calendar-arrow:hover,
+    .featured-calendar-arrow:focus-visible {
+        border-color: #C8961E;
+        background: #C8961E;
+        color: #fff;
+    }
+    .featured-calendar-day-track {
+        display: flex;
+        flex: 1 1 auto;
+        gap: clamp(.65rem, 1.4vw, 1.25rem);
+        overflow-x: auto;
+        padding: .35rem .15rem .65rem;
+        scrollbar-width: none;
+    }
+    .featured-calendar-day-track::-webkit-scrollbar {
+        display: none;
+    }
+    .featured-calendar-day {
+        display: flex;
+        min-width: 0;
+        flex: 1 0 0;
+        flex-direction: column;
+        align-items: center;
+        gap: .45rem;
+        color: #b7b7b7;
+        text-decoration: none;
+    }
+    .featured-calendar-day-month {
+        color: #96938c;
+        font-size: clamp(.72rem, 1vw, .9rem);
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+    .featured-calendar-day-number {
+        font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+        font-weight: 900;
+        line-height: 1;
+        white-space: nowrap;
+        transition: color .2s ease;
+    }
+    .featured-calendar-day-bar {
+        position: relative;
+        width: 100%;
+        height: 8px;
+        flex: 0 0 auto;
+        margin-top: 1.25rem;
+        background: #171613;
+        transition: background .2s ease;
+    }
+    .featured-calendar-day.is-selected {
+        color: #C8961E;
+    }
+    .featured-calendar-day.is-selected .featured-calendar-day-month {
+        color: #8a620d;
+    }
+    .featured-calendar-day.is-selected .featured-calendar-day-bar {
+        background: #C8961E;
+    }
+    .featured-calendar-day.is-selected .featured-calendar-day-bar::before {
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-right: 14px solid transparent;
+        border-bottom: 12px solid #C8961E;
+        border-left: 14px solid transparent;
+        content: "";
+        transform: translateX(-50%);
+    }
+    .featured-calendar-day:not(.is-selected):hover {
+        color: #8a620d;
+    }
+    .featured-calendar-day:focus-visible {
+        border-radius: 2px;
+        outline: 2px solid #8a620d;
+        outline-offset: 5px;
+    }
+    .featured-calendar-month-nav {
+        display: flex;
+        align-items: center;
+        gap: clamp(.5rem, 1.5vw, 1.25rem);
+        max-width: 1240px;
+        margin: 0 auto 2.25rem;
+    }
+    .featured-calendar-month-track {
+        display: flex;
+        min-width: 0;
+        flex: 1 1 auto;
+        gap: clamp(.65rem, 1.4vw, 1.25rem);
+        overflow-x: auto;
+        padding: .35rem .15rem .65rem;
+        scrollbar-width: none;
+    }
+    .featured-calendar-month-track::-webkit-scrollbar {
+        display: none;
+    }
+    .featured-calendar-month {
+        display: flex;
+        min-width: 0;
+        flex: 1 0 0;
+        flex-direction: column;
+        align-items: center;
+        gap: .45rem;
+        color: #b7b7b7;
+        text-decoration: none;
+    }
+    .featured-calendar-month-label {
+        color: #96938c;
+        font-size: clamp(1.1rem, 2.8vw, 2.5rem);
+        font-weight: 900;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+    .featured-calendar-month-bar {
+        width: 100%;
+        height: 8px;
+        flex: 0 0 auto;
+        margin-top: 1.25rem;
+        background: #171613;
+        transition: background .2s ease;
+    }
+    .featured-calendar-month.is-selected {
+        color: #C8961E;
+    }
+    .featured-calendar-month.is-selected .featured-calendar-month-label {
+        color: #8a620d;
+    }
+    .featured-calendar-month.is-selected .featured-calendar-month-bar {
+        position: relative;
+        background: #C8961E;
+    }
+    .featured-calendar-month.is-selected .featured-calendar-month-bar::before {
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-right: 14px solid transparent;
+        border-bottom: 12px solid #C8961E;
+        border-left: 14px solid transparent;
+        content: "";
+        transform: translateX(-50%);
+    }
+    .featured-calendar-month:not(.is-selected):hover {
+        color: #8a620d;
+    }
+    .featured-calendar-month:focus-visible {
+        outline: 2px solid #8a620d;
+        outline-offset: 5px;
+    }
+    .featured-events-grid {
+        row-gap: 2rem;
     }
     .featured-event-card {
         position: relative;
+        height: 100%;
         overflow: hidden;
-        transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease, filter .3s ease;
+        border: 0 !important;
+        border-radius: 4px !important;
+        background: #fff;
+        box-shadow: 0 8px 26px rgba(67, 45, 8, .10);
+        transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease;
     }
     .featured-event-card:hover,
     .featured-event-card:focus-within {
-        transform: translateY(-9px) scale(1.035);
-        box-shadow: 0 20px 36px rgba(200, 150, 30, .5), 0 0 0 2px rgba(255, 219, 126, .78);
-        filter: brightness(1.12) saturate(1.08);
+        transform: translateY(-8px);
+        box-shadow: 0 18px 38px rgba(67, 45, 8, .20);
     }
     .featured-event-card .featured-event-image {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
         transition: transform .55s cubic-bezier(.2,.8,.2,1), filter .55s ease;
     }
     .featured-event-card:hover .featured-event-image,
     .featured-event-card:focus-within .featured-event-image {
-        transform: scale(1.09);
-        filter: brightness(1.12) saturate(1.12);
+        transform: scale(1.055);
+        filter: saturate(1.08);
     }
-    .featured-event-card::after {
-        position: absolute;
-        top: -20%;
-        bottom: -20%;
-        left: -65%;
-        width: 38%;
-        background: linear-gradient(100deg, transparent, rgba(255, 244, 208, .48), transparent);
-        content: "";
-        pointer-events: none;
-        transform: skewX(-18deg);
-        transition: left .65s ease;
+    .featured-event-card .card-body {
+        min-height: 150px;
+        align-items: stretch !important;
+        border-top: 3px solid #C8961E;
+        text-align: left;
     }
-    .featured-event-card:hover::after,
-    .featured-event-card:focus-within::after {
-        left: 135%;
+    .featured-event-card .card-title {
+        color: #302817;
+        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+        font-size: clamp(1.05rem, 1.5vw, 1.28rem);
+        line-height: 1.35;
+        text-align: left;
+    }
+    .featured-event-status {
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        padding: .28rem .68rem;
+        border-radius: 999px;
+        background: #C8961E;
+        color: #fff;
+        font-size: .78rem;
+        font-weight: 700;
+    }
+    .featured-event-meta {
+        color: #77705f;
+        font-size: .88rem;
+        line-height: 1.55;
+    }
+    .featured-video-panel {
+        width: min(100%, 900px);
+        margin: 0 auto 2rem;
+        padding: 1.1rem;
+        border: 1px solid rgba(200, 150, 30, .24);
+        border-radius: .75rem;
+        background: rgba(255, 255, 255, .76);
+        box-shadow: 0 8px 26px rgba(67, 45, 8, .10);
+    }
+    .featured-video-list {
+        display: grid;
+        gap: 1.5rem;
+    }
+    .featured-video-item + .featured-video-item {
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(200, 150, 30, .24);
+    }
+    .featured-video-heading {
+        margin: 0 0 1rem;
+        color: #8a620d;
+        font-family: 'Lobster', 'Noto Sans', 'Segoe UI', cursive;
+        font-size: 1.8rem;
+        font-weight: 400;
+        text-align: center;
+    }
+    .featured-video-title {
+        margin: 0 0 .75rem;
+        color: #302817;
+        font-size: 1rem;
+        font-weight: 700;
+        text-align: center;
+    }
+    .featured-video-player {
+        display: block;
+        width: 100%;
+        max-height: 72vh;
+        aspect-ratio: 16 / 9;
+        border-radius: .45rem;
+        background: #171613;
+        object-fit: contain;
+    }
+    .featured-video-empty {
+        display: grid;
+        min-height: 190px;
+        place-items: center;
+        padding: 1rem;
+        border-radius: .45rem;
+        background: #eee6d4;
+        color: #756b58;
+        text-align: center;
+    }
+    .featured-event-fallback {
+        aspect-ratio: 4 / 3;
+        background: linear-gradient(135deg, #e5c977, #b28627);
+    }
+    .featured-events-view-all {
+        min-width: 190px;
+        min-height: 44px;
+        border: 1px solid #C8961E;
+        border-radius: 2px;
+        background: #C8961E;
+        color: #fff;
+        line-height: 32px;
+    }
+    .featured-events-view-all:hover {
+        background: #a07010;
+        border-color: #a07010;
+        color: #fff;
+    }
+    @media (max-width: 991.98px) {
+        .featured-event-card .card-body {
+            min-height: 138px;
+        }
+    }
+    @media (max-width: 575.98px) {
+        .featured-calendar-controls {
+            flex-wrap: wrap;
+            gap: .6rem 1rem;
+            margin-bottom: 2rem;
+        }
+        .featured-calendar-status-filter {
+            width: 100%;
+            justify-content: space-between;
+        }
+        .featured-calendar-select-wrap {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .featured-calendar-period-filter {
+            width: 100%;
+            justify-content: flex-end;
+            margin-left: 0;
+        }
+        .featured-calendar-day-nav {
+            gap: .4rem;
+            margin-bottom: 1.8rem;
+        }
+        .featured-calendar-arrow {
+            width: 34px;
+            height: 34px;
+        }
+        .featured-calendar-day-track {
+            gap: .75rem;
+        }
+        .featured-calendar-day {
+            min-width: 66px;
+            flex: 0 0 66px;
+        }
+        .featured-calendar-day-month {
+            font-size: .68rem;
+        }
+        .featured-calendar-day-number {
+            font-size: 1.45rem;
+        }
+        .featured-calendar-day-bar {
+            margin-top: 1rem;
+        }
+        .featured-calendar-month-nav {
+            gap: .4rem;
+            margin-bottom: 1.8rem;
+        }
+        .featured-calendar-month-track {
+            gap: .75rem;
+        }
+        .featured-calendar-month {
+            min-width: 66px;
+            flex: 0 0 66px;
+        }
+        .featured-calendar-month-label {
+            font-size: .68rem;
+        }
+        .featured-calendar-month-bar {
+            height: 6px;
+            margin-top: .9rem;
+        }
+        .featured-event-card .card-body {
+            min-height: 128px;
+        }
     }
     .featured-event-modal-content {
         transform-origin: center top;
@@ -607,7 +1292,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (prefers-reduced-motion: reduce) {
         .featured-event-card,
-        .featured-event-card .featured-event-image {
+        .featured-event-card .featured-event-image,
+        .featured-calendar-arrow,
+        .featured-calendar-day-number,
+        .featured-calendar-day-bar {
             transition: none;
         }
         .modal.show .featured-event-modal-content,
@@ -631,6 +1319,42 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     .museum-intro-content {
         max-width: 100%;
+    }
+    .museum-intro-gallery {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(.75rem, 2vw, 1.5rem);
+        align-items: stretch;
+    }
+    .museum-intro-gallery-item {
+        min-width: 0;
+    }
+    .museum-intro-photo {
+        position: relative;
+        overflow: hidden;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border: 1px solid rgba(200, 150, 30, .32);
+        border-radius: 1.25rem;
+        background: #fdf6e3;
+        box-shadow: 0 1rem 2.5rem rgba(67, 45, 8, .2);
+    }
+    .museum-intro-photo img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        object-position: center;
+    }
+    .museum-intro-photo .museum-intro-caption {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        padding: .65rem .9rem .75rem;
+        margin: 0 !important;
+        background: rgba(255, 255, 255, .9);
+        text-align: center;
     }
     .museum-intro-eyebrow {
         display: inline-block;
@@ -658,35 +1382,84 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         justify-content: center;
         flex: 0 0 auto;
     }
-    .museum-intro-lead {
-        width: min(100%, 1200px);
-        margin: 0 auto;
-        color: #24211c;
-        font-size: 1.1rem;
-        font-weight: 600;
-        line-height: 2.3; /* Đã tăng khoảng cách dòng cho thoáng */
-        margin-bottom: 1.5rem; /* Thêm khoảng hở dưới đoạn văn */
-        text-align: justify;
-        text-indent: 0;
-        text-shadow: 0 1px 2px rgba(255,255,255,.85);
+    .museum-tour-map-frame {
+        position: absolute;
+        inset: 0;
     }
-    .museum-intro-lead::first-letter {
-        float: left;
-        margin: .08em .12em 0 0;
-        color: #9a6808;
-        font-family: Georgia, 'Times New Roman', serif;
-        font-size: 2.35em;
-        font-weight: 800;
-        line-height: .76;
-        text-shadow: 1px 2px 2px rgba(89, 61, 8, .24);
+    .museum-tour-card {
+        position: relative;
+        height: auto;
+        aspect-ratio: 4 / 3;
     }
-    .museum-intro-figure {
-        width: min(100%, 1200px);
-        margin: 2rem auto 2.5rem;
+    .museum-tour-visual {
+        position: absolute;
+        inset: 0;
+    }
+    .museum-tour-map-frame iframe,
+    .museum-tour-viewer,
+    .museum-tour-history-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #171613;
+    }
+    .museum-tour-card .museum-tour-map-link {
+        top: .75rem;
+    }
+    .museum-tour-history-image {
+        object-fit: cover;
+    }
+    .museum-tour-view-switch {
+        position: absolute;
+        top: .75rem;
+        right: .75rem;
+        z-index: 4;
+        display: flex;
+        gap: .2rem;
+        padding: .2rem;
+        border: 1px solid rgba(255, 255, 255, .7);
+        border-radius: 999px;
+        background: rgba(23, 22, 19, .76);
+        box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2);
+    }
+    .museum-tour-view-switch button {
+        padding: .35rem .65rem;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #fff;
+        font-size: .75rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .museum-tour-view-switch button.is-active,
+    .museum-tour-view-switch button:hover,
+    .museum-tour-view-switch button:focus-visible {
+        background: #C8961E;
+        color: #fff;
+    }
+    .museum-tour-view-switch button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+    .museum-tour-caption {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 3;
+        padding: .55rem .75rem .65rem;
+        margin: 0 !important;
+        background: rgba(255, 255, 255, .9);
         text-align: center;
     }
-    .museum-tour-map-frame {
-        position: relative;
+    .museum-tour-status {
+        position: absolute;
+        right: .5rem;
+        bottom: 3rem;
+        left: .5rem;
+        z-index: 2;
     }
     .museum-tour-map-link {
         position: absolute;
@@ -710,75 +1483,270 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         font-size: .9rem;
         font-style: italic;
     }
-    .museum-intro-history {
-        width: min(100%, 1200px);
-        margin: 0 auto;
-        color: #24211c;
-        font-size: 1.02rem;
-        font-weight: 600;
-        line-height: 2.3; /* Đã tăng khoảng cách dòng cho phần lịch sử */
-        text-shadow: 0 1px 2px rgba(255,255,255,.85);
+    .museum-history-photo,
+    .museum-history-photo-placeholder,
+    .museum-intro-photo-placeholder {
+        overflow: hidden;
+        height: 100%;
+        aspect-ratio: 4 / 3;
+        border: 1px solid rgba(200, 150, 30, .32);
+        border-radius: 1.25rem;
+        background: #fdf6e3;
+        box-shadow: 0 1rem 2.5rem rgba(67, 45, 8, .16);
     }
-    .museum-intro-history p {
-        text-align: justify;
-        font-weight: 600;
-        margin-bottom: 1.5rem; /* Tăng khoảng cách giữa các đoạn văn */
+    .museum-history-photo img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        object-position: center;
     }
-    .museum-intro-history h3 {
-        margin-bottom: .8rem;
+    .museum-history-photo-placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        padding: 2rem;
         color: #8a620d;
-        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-        font-size: 1.45rem;
-        font-weight: 700;
+        text-align: center;
+    }
+    .museum-intro-photo-placeholder {
+        display: flex;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        padding: 2rem;
+        color: #8a620d;
+        text-align: center;
+    }
+    .museum-history-photo-placeholder i,
+    .museum-intro-photo-placeholder i {
+        font-size: 3rem;
+        opacity: .6;
+    }
+    @media (max-width: 991.98px) {
+    }
+    @media (max-width: 575.98px) {
+        .museum-intro-gallery {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .museum-intro-photo .museum-intro-caption {
+            padding: .4rem;
+            font-size: .72rem;
+            line-height: 1.3;
+        }
+        .museum-history-photo-placeholder,
+        .museum-intro-photo-placeholder {
+            gap: .5rem;
+            padding: .75rem;
+            font-size: .75rem;
+        }
+        .museum-tour-view-switch {
+            top: .4rem;
+            right: .4rem;
+            left: .4rem;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .museum-tour-view-switch button {
+            padding: .25rem .4rem;
+            font-size: .62rem;
+        }
+        .museum-tour-card .museum-tour-map-link {
+            top: auto;
+            bottom: 3rem;
+            left: .4rem;
+        }
+        .museum-history-photo-placeholder i,
+        .museum-intro-photo-placeholder i {
+            font-size: 1.75rem;
+        }
     }
 </style>
 
 <!-- Sự kiện -->
-<section class="homepage-featured-section py-5">
+<section id="featured-events" class="homepage-featured-section py-5">
     <div class="container">
         <div class="d-flex justify-content-center align-items-center mb-4">
-            <h3 class="text-primary-custom homepage-highlight-heading fw-bold text-center mb-0" data-machine-translate style="            font-family:'Noto Sans','Segoe UI',Arial,sans-serif;font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:.03em;border-left:0;padding-left:0;">
-                Sự kiện nổi bật
+            <h3 class="text-primary-custom homepage-highlight-heading featured-events-heading featured-section-heading fw-bold text-center mb-0" data-machine-translate>
+                Sự kiện
             </h3>
         </div>
-        <form method="get" action="index.php" class="d-flex flex-wrap justify-content-center justify-content-lg-end gap-2 mb-4">
+        <form method="get" action="index.php#featured-events" class="featured-calendar-controls">
             <?php if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)): ?>
                 <input type="hidden" name="lang" value="<?= htmlspecialchars($_GET['lang'], ENT_QUOTES, 'UTF-8') ?>">
             <?php endif; ?>
-            <input type="hidden" name="featured_artifact_sort" value="<?= htmlspecialchars($featuredArtifactSort, ENT_QUOTES, 'UTF-8') ?>">
-            <label class="visually-hidden" for="featuredEventStatus" data-machine-translate>Lọc sự kiện theo lịch</label>
-            <select id="featuredEventStatus" name="featured_event_status" class="form-select border-warning" aria-label="Lọc sự kiện theo lịch" style="width:auto;min-width:220px;">
-                <option value="all" data-machine-translate <?= $featuredEventStatus === 'all' ? 'selected' : '' ?>>Tất cả sự kiện</option>
-                <option value="upcoming" data-machine-translate <?= $featuredEventStatus === 'upcoming' ? 'selected' : '' ?>>Sự kiện sắp diễn ra</option>
-                <option value="ongoing" data-machine-translate <?= $featuredEventStatus === 'ongoing' ? 'selected' : '' ?>>Sự kiện đang diễn ra</option>
-                <option value="past" data-machine-translate <?= $featuredEventStatus === 'past' ? 'selected' : '' ?>>Sự kiện đã qua</option>
-            </select>
-            <button type="submit" class="btn btn-warning text-white">
-                <i class="fas fa-filter me-1"></i><span data-machine-translate>Lọc</span>
-            </button>
+            <input type="hidden" id="featuredEventDateValue" name="featured_event_date" value="<?= htmlspecialchars($featuredEventDateValue, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" id="featuredEventDateActive" name="featured_event_date_active" value="<?= $featuredEventDateActive ? '1' : '0' ?>">
+            <input type="hidden" name="featured_event_month" value="<?= htmlspecialchars($featuredEventMonthValue, ENT_QUOTES, 'UTF-8') ?>">
+            <div class="featured-calendar-status-filter">
+                <label for="featuredEventStatus" data-machine-translate>Hiển thị:</label>
+                <span class="featured-calendar-select-wrap">
+                    <select id="featuredEventStatus" name="featured_event_status" aria-label="Lọc sự kiện theo lịch" data-machine-translate-attribute="aria-label">
+                        <option value="all" data-machine-translate <?= $featuredEventStatus === 'all' ? 'selected' : '' ?>>Tất cả sự kiện</option>
+                        <option value="video" data-machine-translate <?= $featuredEventStatus === 'video' ? 'selected' : '' ?>>Video</option>
+                        <option value="upcoming" data-machine-translate <?= $featuredEventStatus === 'upcoming' ? 'selected' : '' ?>>Sự kiện sắp diễn ra</option>
+                        <option value="ongoing" data-machine-translate <?= $featuredEventStatus === 'ongoing' ? 'selected' : '' ?>>Sự kiện đang diễn ra</option>
+                        <option value="past" data-machine-translate <?= $featuredEventStatus === 'past' ? 'selected' : '' ?>>Sự kiện đã qua</option>
+                    </select>
+                </span>
+            </div>
+            <?php if ($featuredEventStatus !== 'video'): ?>
+                <div class="featured-calendar-period-filter">
+                    <label for="featuredEventCalendarView" data-machine-translate>Xem theo:</label>
+                    <select id="featuredEventCalendarView" name="featured_event_view" class="featured-calendar-view-mode" aria-label="Xem sự kiện theo ngày hoặc tháng" data-machine-translate-attribute="aria-label">
+                        <option value="day" data-machine-translate <?= $featuredEventCalendarView === 'day' ? 'selected' : '' ?>>Ngày</option>
+                        <option value="month" data-machine-translate <?= $featuredEventCalendarView === 'month' ? 'selected' : '' ?>>Tháng</option>
+                    </select>
+                    <?php if ($featuredEventDateActive): ?>
+                        <a class="featured-calendar-reset"
+                           href="<?= htmlspecialchars($featuredEventCalendarView === 'month' ? $featuredEventAllMonthDaysUrl() : $featuredEventAllDaysUrl(), ENT_QUOTES, 'UTF-8') ?>"
+                           data-machine-translate><?= $featuredEventCalendarView === 'month' ? 'Cả tháng' : 'Tất cả ngày' ?></a>
+                    <?php endif; ?>
+                </div>
+            <?php else: ?>
+                <input type="hidden" name="featured_event_view" value="<?= htmlspecialchars($featuredEventCalendarView, ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
+            <noscript><button type="submit" class="btn btn-warning btn-sm" data-machine-translate>Lọc</button></noscript>
         </form>
-        <div class="row">
+        <?php if ($featuredEventStatus !== 'video' && $featuredEventCalendarView === 'day'): ?>
+            <nav class="featured-calendar-day-nav" aria-label="Chọn ngày sự kiện" data-machine-translate-attribute="aria-label">
+                <a class="featured-calendar-arrow" href="<?= htmlspecialchars($featuredEventDayUrl($featuredEventDate->modify('-1 day')), ENT_QUOTES, 'UTF-8') ?>"
+                   aria-label="Ngày trước" data-machine-translate-attribute="aria-label">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                </a>
+                <div class="featured-calendar-day-track">
+                    <?php foreach ($featuredEventDayOptions as $dayOption): ?>
+                        <?php
+                        $isSelectedDay = $featuredEventDateActive
+                            && $dayOption->format('Y-m-d') === $featuredEventDateValue;
+                        $dayAccessibleLabel = 'Ngày ' . $dayOption->format('d')
+                            . ' tháng ' . $dayOption->format('n')
+                            . ' năm ' . $dayOption->format('Y');
+                        ?>
+                        <a class="featured-calendar-day <?= $isSelectedDay ? 'is-selected' : '' ?>"
+                           href="<?= htmlspecialchars($featuredEventDayUrl($dayOption), ENT_QUOTES, 'UTF-8') ?>"
+                           aria-label="<?= htmlspecialchars($dayAccessibleLabel, ENT_QUOTES, 'UTF-8') ?>"
+                           <?= $isSelectedDay ? 'aria-current="date"' : '' ?>>
+                            <span class="featured-calendar-day-month" data-machine-translate>Tháng <?= $dayOption->format('n') ?></span>
+                            <span class="featured-calendar-day-number"><?= $dayOption->format('d') ?></span>
+                            <span class="featured-calendar-day-bar" aria-hidden="true"></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+                <a class="featured-calendar-arrow" href="<?= htmlspecialchars($featuredEventDayUrl($featuredEventDate->modify('+1 day')), ENT_QUOTES, 'UTF-8') ?>"
+                   aria-label="Ngày tiếp theo" data-machine-translate-attribute="aria-label">
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                </a>
+            </nav>
+        <?php elseif ($featuredEventStatus !== 'video'): ?>
+            <nav class="featured-calendar-month-nav" aria-label="Chọn tháng sự kiện" data-machine-translate-attribute="aria-label">
+                <a class="featured-calendar-arrow" href="<?= htmlspecialchars($featuredEventMonthUrl($featuredEventMonth->modify('-1 month')), ENT_QUOTES, 'UTF-8') ?>"
+                   aria-label="Tháng trước" data-machine-translate-attribute="aria-label">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                </a>
+                <div class="featured-calendar-month-track">
+                    <?php foreach ($featuredEventMonthOptions as $monthOption): ?>
+                        <?php
+                        $isSelectedMonth = $monthOption->format('Y-m') === $featuredEventMonthValue;
+                        $monthAccessibleLabel = 'Tháng ' . $monthOption->format('n')
+                            . ' năm ' . $monthOption->format('Y');
+                        ?>
+                        <a class="featured-calendar-month <?= $isSelectedMonth ? 'is-selected' : '' ?>"
+                           href="<?= htmlspecialchars($featuredEventMonthUrl($monthOption), ENT_QUOTES, 'UTF-8') ?>"
+                           aria-label="<?= htmlspecialchars($monthAccessibleLabel, ENT_QUOTES, 'UTF-8') ?>"
+                           <?= $isSelectedMonth ? 'aria-current="date"' : '' ?>>
+                            <span class="featured-calendar-month-label"><?= strtoupper($monthOption->format('M')) . "'" . $monthOption->format('y') ?></span>
+                            <span class="featured-calendar-month-bar" aria-hidden="true"></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+                <a class="featured-calendar-arrow" href="<?= htmlspecialchars($featuredEventMonthUrl($featuredEventMonth->modify('+1 month')), ENT_QUOTES, 'UTF-8') ?>"
+                   aria-label="Tháng tiếp theo" data-machine-translate-attribute="aria-label">
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                </a>
+            </nav>
+        <?php endif; ?>
+        <?php if ($featuredEventStatus === 'video'): ?>
+            <section class="featured-video-panel" aria-labelledby="featuredVideoHeading">
+                <h4 class="featured-video-heading" id="featuredVideoHeading" data-machine-translate>Video</h4>
+                <?php if ($featuredEventVideos !== []): ?>
+                    <div class="featured-video-list">
+                        <?php foreach ($featuredEventVideos as $featuredEventVideo): ?>
+                            <article class="featured-video-item">
+                                <?php if ($featuredEventVideo['content'] !== ''): ?>
+                                    <h5 class="featured-video-title" data-machine-translate><?= htmlspecialchars($featuredEventVideo['content'], ENT_QUOTES, 'UTF-8') ?></h5>
+                                <?php endif; ?>
+                                <video class="featured-video-player" controls preload="none" playsinline>
+                                    <source src="<?= htmlspecialchars($featuredEventVideo['video_src'], ENT_QUOTES, 'UTF-8') ?>">
+                                    Trình duyệt của bạn không hỗ trợ phát video.
+                                </video>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="featured-video-empty" data-machine-translate>Chưa có video hợp lệ. Hãy tải video MP4, WEBM hoặc OGV trong phần quản lý nội dung.</div>
+                <?php endif; ?>
+            </section>
+        <?php else: ?>
+        <div class="row g-4 align-items-start">
+            <div class="col-12">
+        <div class="row featured-events-grid">
             <?php if (count($featuredEvents) > 0): ?>
                 <?php foreach ($featuredEvents as $event): ?>
                 <?php $event_image = event_image_src($event['image'] ?? ''); ?>
                 <?php $event_description = event_description_without_time($event['description'] ?? null); ?>
-                <div class="col-lg-3 col-md-6 mb-4">
+                <?php
+                    $featuredStart = !empty($event['start_at']) ? strtotime($event['start_at']) : false;
+                    $featuredEnd = !empty($event['end_at']) ? strtotime($event['end_at']) : false;
+                    $featuredStatus = 'Chưa cập nhật lịch';
+                    if ($featuredStart !== false) {
+                        $featuredNow = time();
+                        $featuredTodayStart = strtotime('today');
+                        if ($featuredStart > $featuredNow) {
+                            $featuredStatus = 'Sắp diễn ra';
+                        } elseif (($featuredEnd !== false && $featuredEnd < $featuredNow)
+                            || ($featuredEnd === false && $featuredStart < $featuredTodayStart)) {
+                            $featuredStatus = 'Đã diễn ra';
+                        } else {
+                            $featuredStatus = 'Đang diễn ra';
+                        }
+                    }
+                ?>
+                <div class="col-lg-4 col-md-6">
                     <a href="#homeEventModal<?= (int) $event['id'] ?>" class="text-decoration-none text-dark"
                        data-bs-toggle="modal" role="button"
                        data-machine-translate-attribute="aria-label"
                        aria-label="Xem chi tiết <?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>">
-                    <div class="card h-100 shadow-sm card-hover featured-event-card" style="border:1px solid #C8961E;background-color:#C8961E;color:#fff;">
+                    <article class="card featured-event-card">
                         <?php if ($event_image !== null): ?>
-                            <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>" class="card-img-top featured-event-image" style="height:240px;object-fit:cover" alt="">
+                            <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>" class="card-img-top featured-event-image"
+                                 alt="<?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>"
+                                 data-machine-translate-attribute="alt">
                         <?php else: ?>
-                            <div class="bg-secondary d-flex align-items-center justify-content-center" style="height:240px">
+                            <div class="featured-event-fallback d-flex align-items-center justify-content-center">
                                 <i class="fas fa-calendar-star fa-3x text-white opacity-50"></i>
                             </div>
                         <?php endif; ?>
-                        <div class="card-body d-flex align-items-center justify-content-center">
-                            <h5 class="card-title text-white text-center m-0" data-machine-translate><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></h5>
-						</div>
-                    </div>
+                        <div class="card-body d-flex flex-column">
+                            <span class="featured-event-status align-self-start mb-3" data-machine-translate><?= $featuredStatus ?></span>
+                            <h5 class="card-title fw-bold mb-2" data-machine-translate><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></h5>
+                            <?php if ($featuredStart !== false): ?>
+                                <p class="featured-event-meta mb-0">
+                                    <i class="far fa-calendar me-1" aria-hidden="true"></i>
+                                    <span data-no-translate><?= date('d/m/Y H:i', $featuredStart) ?>
+                                        <?php if ($featuredEnd !== false): ?> - <?= date('d/m/Y H:i', $featuredEnd) ?><?php endif; ?>
+                                    </span>
+                                </p>
+                            <?php else: ?>
+                                <p class="featured-event-meta mb-0">Lịch sự kiện đang được cập nhật</p>
+                            <?php endif; ?>
+                        </div>
+                    </article>
                     </a>
                 </div>
                 <div class="modal fade" id="homeEventModal<?= (int) $event['id'] ?>" tabindex="-1"
@@ -815,181 +1783,309 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             <?php else: ?>
                 <div class="col-12 text-center text-muted py-4">
                     <i class="fas fa-calendar-times fa-2x mb-2"></i>
-                    <p data-machine-translate><?= $featuredEventStatus === 'all' ? 'Chưa có sự kiện nào.' : 'Không có sự kiện phù hợp với bộ lọc.' ?></p>
+                    <p>
+                        <?php if ($featuredUnscheduledEventCount > 0 && in_array($featuredEventStatus, ['upcoming', 'ongoing', 'past'], true)): ?>
+                            <span data-machine-translate>Chưa có sự kiện phù hợp được cập nhật ngày giờ. Một số sự kiện chưa có lịch nên chưa thể xếp vào trạng thái này.</span>
+                        <?php elseif ($featuredEventDateActive): ?>
+                            <span data-machine-translate><?= $featuredEventStatus === 'all' ? 'Không có sự kiện vào ngày' : 'Không có sự kiện phù hợp vào ngày' ?></span>
+                            <?= htmlspecialchars($featuredEventDate->format('d/m/Y'), ENT_QUOTES, 'UTF-8') ?>.
+                        <?php elseif ($featuredEventCalendarView === 'month'): ?>
+                            <span data-machine-translate>Không có sự kiện trong tháng</span>
+                            <?= htmlspecialchars($featuredEventMonth->format('m/Y'), ENT_QUOTES, 'UTF-8') ?>.
+                        <?php else: ?>
+                            <span data-machine-translate><?= $featuredEventStatus === 'all' ? 'Chưa có sự kiện nào.' : 'Không có sự kiện phù hợp với bộ lọc.' ?></span>
+                        <?php endif; ?>
+                    </p>
                 </div>
             <?php endif; ?>
         </div>
-        <div class="text-center mt-2">
-            <a href="events.php" class="btn btn-warning btn-sm">Xem tất cả sự kiện</a>
+            </div>
+        </div>
+        <?php endif; ?>
+    </div>
+</section>
+<script>
+(() => {
+    const filters = document.querySelectorAll('#featuredEventStatus, #featuredEventCalendarView');
+    filters.forEach((filter) => {
+        if (!filter.form) return;
+        filter.addEventListener('change', () => {
+            const dateActive = document.getElementById('featuredEventDateActive');
+            if (dateActive) dateActive.value = '0';
+            filter.form.submit();
+        });
+    });
+})();
+</script>
+<!-- Hiện vật -->
+<section id="featured-artifacts" class="homepage-featured-section artifact-collection-section py-5">
+    <div class="container">
+        <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-4 artifact-collection-copy">
+                <p class="artifact-collection-eyebrow" data-machine-translate>Bộ sưu tập hiện vật</p>
+                <h2 class="artifact-collection-heading" data-machine-translate>Hiện vật</h2>
+                <p class="artifact-collection-description" data-machine-translate>
+                    Khám phá những hiện vật tiêu biểu, lưu giữ dấu ấn đời sống, nghệ thuật và bản sắc văn hóa Khmer.
+                </p>
+                <a href="artifacts.php" class="artifact-collection-cta" data-machine-translate>
+                    Khám phá bộ sưu tập
+                    <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="col-lg-8">
+                <?php if ($featuredArtifactQueryError !== ''): ?>
+                    <div class="alert alert-danger mt-3" role="alert" data-machine-translate><?= htmlspecialchars($featuredArtifactQueryError, ENT_QUOTES, 'UTF-8') ?></div>
+                <?php elseif (count($featuredArtifactItems) > 0): ?>
+                    <div class="artifact-collection-mosaic <?= count($featuredArtifactItems) === 1 ? 'has-one' : (count($featuredArtifactItems) === 2 ? 'has-two' : '') ?>">
+                        <?php foreach ($featuredArtifactItems as $artifact): ?>
+                            <?php
+                            $artifactNeedsAttention = ($artifact['deterioration_status'] ?? 'normal') !== 'normal'
+                                || trim((string) ($artifact['deterioration_note'] ?? '')) !== '';
+                            $artifactName = trim((string) ($artifact['name'] ?? ''));
+                            ?>
+                            <a href="artifact_detail.php?id=<?= (int) $artifact['id'] ?>"
+                               class="artifact-collection-tile"
+                               data-artifact-detail-modal
+                               aria-label="Xem chi tiết: <?= htmlspecialchars($artifactName, ENT_QUOTES, 'UTF-8') ?>"
+                               data-machine-translate-attribute="aria-label">
+                                <?php if (!empty($artifact['image'])): ?>
+                                    <img src="uploads/artifacts/<?= htmlspecialchars($artifact['image'], ENT_QUOTES, 'UTF-8') ?>"
+                                         alt="<?= htmlspecialchars($artifactName, ENT_QUOTES, 'UTF-8') ?>"
+                                         data-machine-translate-attribute="alt">
+                                <?php else: ?>
+                                    <span class="artifact-collection-placeholder" aria-hidden="true">
+                                        <i class="fas fa-image"></i>
+                                    </span>
+                                <?php endif; ?>
+                                <?php if ($artifactNeedsAttention): ?>
+                                    <span class="artifact-condition-badge" data-machine-translate>Cần kiểm tra</span>
+                                <?php endif; ?>
+                                <span class="artifact-collection-tile-caption">
+                                    <strong data-machine-translate><?= htmlspecialchars($artifactName, ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <span><span data-machine-translate>Xem chi tiết</span><i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="artifact-collection-empty">
+                        <i class="fas fa-box-open" aria-hidden="true"></i>
+                        <p data-machine-translate>Chưa có hiện vật nào.</p>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </section>
-<!-- Hiện vật nổi bật -->
-<div class="homepage-featured-section py-5">
-    <div class="container">
-        <div class="d-flex justify-content-center align-items-center mb-4">
-            <h3 class="text-primary-custom homepage-highlight-heading fw-bold text-center mb-0" style="font-family:'Noto Sans','Segoe UI',Arial,sans-serif;font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:.03em;border-left:0;padding-left:0;">
-                Hiện vật nổi bật
-            </h3>
-        </div>
-        <form method="get" action="index.php" class="d-flex flex-wrap justify-content-center justify-content-lg-end gap-2 mb-4">
-            <?php if (isset($_GET['lang']) && is_string($_GET['lang']) && in_array($_GET['lang'], ['vi', 'en', 'km'], true)): ?>
-                <input type="hidden" name="lang" value="<?= htmlspecialchars($_GET['lang'], ENT_QUOTES, 'UTF-8') ?>">
-            <?php endif; ?>
-            <input type="hidden" name="featured_event_status" value="<?= htmlspecialchars($featuredEventStatus, ENT_QUOTES, 'UTF-8') ?>">
-            <label class="visually-hidden" for="featuredArtifactSort" data-machine-translate>Sắp xếp hiện vật</label>
-            <select id="featuredArtifactSort" name="featured_artifact_sort" class="form-select border-warning" aria-label="Sắp xếp hiện vật" style="width:auto;min-width:220px;">
-                <option value="newest" data-machine-translate <?= $featuredArtifactSort === 'newest' ? 'selected' : '' ?>>Mới nhất</option>
-                <option value="az" data-machine-translate <?= $featuredArtifactSort === 'az' ? 'selected' : '' ?>>A đến Z</option>
-                <option value="za" data-machine-translate <?= $featuredArtifactSort === 'za' ? 'selected' : '' ?>>Z đến A</option>
-            </select>
-            <button type="submit" class="btn btn-warning text-white">
-                <i class="fas fa-filter me-1"></i><span data-machine-translate>Lọc</span>
-            </button>
-        </form>
-        <div class="row">
-            <?php if ($artifacts->num_rows > 0): ?>
-                <?php while ($artifact = $artifacts->fetch_assoc()):
-                    $artifactNeedsAttention = ($artifact['deterioration_status'] ?? 'normal') !== 'normal'
-                        || trim((string) ($artifact['deterioration_note'] ?? '')) !== '';
-                ?>
-                <div class="col-md-4 col-6 mb-4">
-                    <div class="card h-100 shadow-sm card-hover artifact-card-hover position-relative <?= $artifactNeedsAttention ? 'artifact-condition-alert' : 'artifact-condition-normal' ?>" style="background-color:#C8961E;color:#fff;">
-                        <?php if (!empty($artifact['image'])): ?>
-                            <a href="artifact_detail.php?id=<?= (int) $artifact['id'] ?>"
-                               class="artifact-image-trigger"
-                               data-artifact-detail-modal
-                               aria-label="Xem chi tiết: <?= htmlspecialchars($artifact['name'], ENT_QUOTES, 'UTF-8') ?>"
-                               data-machine-translate-attribute="aria-label">
-                                <img src="uploads/artifacts/<?= htmlspecialchars($artifact['image'], ENT_QUOTES, 'UTF-8') ?>" class="artifact-img-home" alt="<?= htmlspecialchars($artifact['name'], ENT_QUOTES, 'UTF-8') ?>" data-machine-translate-attribute="alt">
-                            </a>
-                        <?php else: ?>
-                            <div class="bg-secondary d-flex align-items-center justify-content-center artifact-img-home">
-                                <i class="fas fa-image fa-2x text-white opacity-50"></i>
-                            </div>
-                        <?php endif; ?>
-                        <div class="card-body text-center py-2">
-                            <h5 class="card-title fw-bold mb-2 text-white" data-machine-translate style="font-size:clamp(1rem, 1.4vw, 1.2rem);">
-                                <?= htmlspecialchars($artifact['name'], ENT_QUOTES, 'UTF-8') ?>
-                            </h5>
-                            <a href="artifact_detail.php?id=<?= (int) $artifact['id'] ?>"
-                               class="btn btn-light btn-sm w-100" data-machine-translate data-artifact-detail-modal>Xem chi tiết</a>
-                        </div>
-                    </div>
-                </div>
-                <?php endwhile; ?>
-            <?php else: ?>
-                <div class="col-12 text-center text-muted py-4">
-                    <i class="fas fa-box-open fa-2x mb-2"></i>
-                    <p>Chưa có hiện vật nào.</p>
-                </div>
-            <?php endif; ?>
-        </div>
-        <div class="text-center mt-2">
-            <a href="artifacts.php" class="btn btn-warning btn-sm">Xem tất cả</a>
-        </div>
-    </div>
-</div>
 
-<!-- Kiểu hiển thị cho ảnh hiện vật nổi bật -->
+<!-- Kiểu hiển thị bộ sưu tập hiện vật nổi bật -->
 <style>
-    .artifact-image-trigger {
-        position: relative;
-        display: flex;
-        width: 100%;
-        height: 220px;
+    .artifact-collection-section {
+        background: #fbf8f2;
+    }
+    .artifact-collection-copy {
+        padding-right: clamp(1rem, 3vw, 3rem);
+    }
+    .artifact-collection-eyebrow {
+        margin-bottom: .65rem;
+        color: #a07010;
+        font-size: .82rem;
+        font-weight: 800;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+    }
+    .artifact-collection-heading {
+        margin-bottom: 1.15rem;
+        color: #302817;
+        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+        font-size: clamp(2.1rem, 4vw, 3.35rem);
+        font-weight: 800;
+        line-height: 1.08;
+    }
+    .artifact-collection-description {
+        max-width: 32rem;
+        margin-bottom: 1.5rem;
+        color: #69645a;
+        font-size: 1.02rem;
+        line-height: 1.85;
+    }
+    .artifact-collection-cta {
+        display: inline-flex;
+        min-height: 48px;
         align-items: center;
-        justify-content: center;
-        padding: .5rem;
+        padding: .7rem 1.2rem;
+        border: 1px solid #a07010;
+        border-radius: 999px;
+        color: #76530c;
+        font-weight: 700;
+        text-decoration: none;
+        transition: color .2s ease, background .2s ease, transform .2s ease;
+    }
+    .artifact-collection-cta:hover,
+    .artifact-collection-cta:focus-visible {
+        background: #a07010;
+        color: #fff;
+        transform: translateY(-2px);
+    }
+    .artifact-collection-mosaic {
+        display: grid;
+        min-height: 470px;
+        grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr);
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: .85rem;
+    }
+    .artifact-collection-tile {
+        position: relative;
+        display: block;
+        min-height: 0;
         overflow: hidden;
-        border: 0;
-        background: #fdf6e3;
-        cursor: pointer;
+        border-radius: 1.15rem;
+        background: #e8dfcd;
+        box-shadow: 0 1rem 2.2rem rgba(67, 45, 8, .14);
+        color: #fff;
         text-decoration: none;
     }
-    .artifact-image-trigger img {
+    .artifact-collection-tile:first-child {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+    }
+    .artifact-collection-tile:nth-child(2) {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .artifact-collection-tile:nth-child(3) {
+        grid-column: 2;
+        grid-row: 2;
+    }
+    .artifact-collection-mosaic.has-one .artifact-collection-tile:first-child {
+        grid-column: 1 / -1;
+    }
+    .artifact-collection-mosaic.has-two .artifact-collection-tile:nth-child(2) {
+        grid-row: 1 / span 2;
+    }
+    .artifact-collection-tile img,
+    .artifact-collection-placeholder {
         display: block;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
         object-position: center;
-        transition: transform .35s ease, filter .35s ease;
+        transition: transform .45s ease, filter .35s ease;
     }
-    .artifact-image-trigger:hover img,
-    .artifact-image-trigger:focus-visible img {
-        transform: scale(1.035);
-        filter: brightness(1.08);
+    .artifact-collection-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #d9c58f, #a9822a);
+        color: rgba(255, 255, 255, .78);
+        font-size: 3rem;
     }
-    .artifact-condition-alert {
-        border: 5px solid #dc143c !important;
-        box-shadow: 0 0 0 4px rgba(220, 20, 60, .28), 0 0 20px rgba(220, 20, 60, .8) !important;
+    .artifact-collection-tile::after {
+        position: absolute;
+        inset: 30% 0 0;
+        background: linear-gradient(180deg, transparent, rgba(20, 17, 12, .78));
+        content: "";
+        pointer-events: none;
     }
-    .artifact-condition-normal { border: 2px solid #fff !important; }
-    .artifact-img-home {
-        height: 220px;
+    .artifact-collection-tile:hover img,
+    .artifact-collection-tile:focus-visible img {
+        filter: saturate(1.08);
+        transform: scale(1.045);
     }
-
-    @media (min-width: 768px) {
-        .artifact-image-trigger,
-        .artifact-img-home {
-            height: 320px;
+    .artifact-collection-tile:focus-visible {
+        outline: 3px solid #a07010;
+        outline-offset: 3px;
+    }
+    .artifact-collection-tile-caption {
+        position: absolute;
+        z-index: 1;
+        right: 1rem;
+        bottom: 1rem;
+        left: 1rem;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: .8rem;
+    }
+    .artifact-collection-tile-caption strong {
+        font-size: clamp(.95rem, 1.5vw, 1.2rem);
+        line-height: 1.3;
+    }
+    .artifact-collection-tile-caption > span {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: .4rem;
+        font-size: .8rem;
+        font-weight: 700;
+    }
+    .artifact-condition-badge {
+        position: absolute;
+        z-index: 2;
+        top: .8rem;
+        left: .8rem;
+        padding: .35rem .65rem;
+        border-radius: 999px;
+        background: #b42332;
+        color: #fff;
+        font-size: .75rem;
+        font-weight: 700;
+    }
+    .artifact-collection-empty {
+        display: grid;
+        min-height: 300px;
+        place-content: center;
+        gap: .7rem;
+        border: 1px dashed rgba(48, 40, 23, .25);
+        border-radius: 1rem;
+        color: #777166;
+        text-align: center;
+    }
+    .artifact-collection-empty i {
+        font-size: 2rem;
+    }
+    .artifact-collection-empty p {
+        margin: 0;
+    }
+    @media (max-width: 991.98px) {
+        .artifact-collection-copy {
+            padding-right: 1rem;
+        }
+        .artifact-collection-mosaic {
+            min-height: 420px;
+        }
+    }
+    @media (max-width: 575.98px) {
+        .artifact-collection-mosaic {
+            min-height: 380px;
+            grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+            gap: .55rem;
+        }
+        .artifact-collection-tile {
+            border-radius: .8rem;
+        }
+        .artifact-collection-tile-caption {
+            right: .65rem;
+            bottom: .65rem;
+            left: .65rem;
+            align-items: flex-start;
+            flex-direction: column;
+            gap: .3rem;
+        }
+        .artifact-collection-tile-caption strong {
+            font-size: .88rem;
+        }
+        .artifact-collection-tile-caption > span {
+            font-size: .72rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .artifact-collection-cta,
+        .artifact-collection-tile img {
+            transition: none;
         }
     }
 </style>
-
-<!-- Đánh giá nổi bật -->
-<div class="container my-5">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4 w-100">
-        <!-- Tiêu đề bên trái -->
-        <h3 class="text-primary-custom homepage-highlight-heading fw-bold mb-0 text-center text-md-start" style="border-left:0;padding-left:0;">Đánh giá nổi bật</h3>
-        
-        <!-- Cụm hai nút nằm gọn gàng sát bên phải -->
-        <div class="d-flex align-items-center justify-content-center gap-2 ms-md-auto flex-shrink-0">
-            <a href="review.php" class="btn btn-warning btn-sm">Xem tất cả</a>
-            <a href="review.php" class="btn btn-warning btn-sm">Viết đánh giá</a>
-        </div>
-    </div>
-</div>
-    <!-- Khung lớn bao trùm toàn bộ các đánh giá -->
-<!-- Khung tổng gom các đánh giá sử dụng container để đồng bộ chiều ngang với phía trên -->
-    <div class="card border-0 shadow-sm p-3 mb-4 container" style="border-radius: 16px; background-color: #ffffff;">
-        <div class="row g-3">
-            <?php if ($reviews->num_rows > 0): ?>
-                <?php while ($review = $reviews->fetch_assoc()): ?>
-                <div class="col-md-4">
-                    <div class="p-3 h-100 border rounded-3 bg-light d-flex flex-column justify-content-between">
-                        <div>
-                            <div class="star-rating mb-1" style="color: var(--gold); font-size: 0.85rem;">
-                                <?php for ($i = 1; $i <= 5; $i++): ?>
-                                    <i class="fas fa-star<?= $i > $review['rating'] ? ' text-muted' : '' ?>"></i>
-                                <?php endfor; ?>
-                            </div>
-                            
-                            <!-- Nội dung đánh giá thu gọn 2 dòng -->
-                            <p class="card-text fst-italic text-muted mb-2" style="white-space: pre-line; font-size: 0.9rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis;">
-                                "<?= nl2br(htmlspecialchars($review['content'])) ?>"
-                            </p>
-                        </div>
-                        
-                        <div class="d-flex align-items-center mt-2 pt-2 border-top">
-                            <i class="fas fa-user-circle fa-xl text-secondary me-2"></i>
-                            <div>
-                                <strong class="small text-dark" style="font-size: 0.85rem;"><?= htmlspecialchars($review['full_name'] ?? 'Ẩn danh') ?></strong><br>
-                                <small class="text-muted" style="font-size: 0.7rem;"><?= date('d/m/Y', strtotime($review['created_at'])) ?></small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <?php endwhile; ?>
-            <?php else: ?>
-                <div class="col-12 text-center text-muted py-3">
-                    <i class="fas fa-comment-slash fa-2x mb-2"></i>
-                    <p class="mb-0">Chưa có đánh giá nào.</p>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
 
 <script>
 document.querySelectorAll('.featured-event-dialog').forEach(dialogElement => {

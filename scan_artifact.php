@@ -8,40 +8,6 @@ include 'includes/header.php';
         max-width: 860px;
         margin: 0 auto;
     }
-    .checkin-heading {
-        position: relative;
-        overflow: hidden;
-        padding: 2rem 1.5rem;
-        border: 1px solid rgba(200, 150, 30, .32);
-        border-radius: 1rem;
-        background:
-            radial-gradient(circle at 8% 12%, rgba(200,150,30,.2), transparent 28%),
-            linear-gradient(135deg, #fffdf5, #f8edcc);
-        text-align: center;
-    }
-    .checkin-heading::before,
-    .checkin-heading::after {
-        position: absolute;
-        top: 50%;
-        color: rgba(160, 112, 16, .2);
-        font-size: 4rem;
-        transform: translateY(-50%);
-        content: "❋";
-    }
-    .checkin-heading::before { left: 1rem; }
-    .checkin-heading::after { right: 1rem; }
-    .checkin-heading-icon {
-        display: grid;
-        width: 3.5rem;
-        height: 3.5rem;
-        margin: 0 auto .8rem;
-        place-items: center;
-        border: 2px solid #c8961e;
-        border-radius: 50%;
-        background: #fff;
-        color: #a07010;
-        font-size: 1.35rem;
-    }
     .checkin-card {
         border: 1px solid rgba(160, 112, 16, .2);
         border-radius: 1rem;
@@ -172,9 +138,6 @@ include 'includes/header.php';
         border-radius: 0;
     }
     @media (max-width: 576px) {
-        .checkin-heading { padding: 1.5rem .85rem; }
-        .checkin-heading::before { left: .25rem; }
-        .checkin-heading::after { right: .25rem; }
         .frame-choice { padding: .55rem; font-size: .9rem; }
         .frame-swatch { width: 2rem; height: 3.8rem; }
         .checkin-photobooth { width: min(100%, 320px); }
@@ -182,11 +145,6 @@ include 'includes/header.php';
     }
 </style>
 <main class="container my-4 my-md-5 artifact-checkin-page">
-    <header class="checkin-heading mb-4">
-        <div class="checkin-heading-icon" aria-hidden="true"><i class="fas fa-camera-retro"></i></div>
-        <h1 class="h3 fw-bold mb-2">Chụp ảnh check-in</h1>
-    </header>
-
     <section class="card checkin-card shadow-sm">
         <div class="card-body p-3 p-md-4">
             <section aria-labelledby="checkin-frame-title">
@@ -221,10 +179,6 @@ include 'includes/header.php';
             </section>
 
             <section id="checkin-stage" class="mt-4" aria-live="polite">
-                <div class="text-center mb-3">
-                    <h2 class="h5 fw-bold mb-1">Dải photobooth 4 ảnh</h2>
-                    <p class="small text-muted mb-0">Ảnh chỉ được tạo trên thiết bị của bạn, không tải lên máy chủ.</p>
-                </div>
                 <div id="checkin-camera-frame" class="checkin-photobooth mb-3" data-frame="lotus">
                     <div class="checkin-photo-slots">
                         <button class="checkin-photo-slot is-current" type="button" data-checkin-slot="0"
