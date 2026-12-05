@@ -22,6 +22,8 @@ if (isset($conn) && $conn instanceof mysqli) {
     }
 }
 $hotlineTel = preg_replace('/[^0-9+]/', '', $museumHotline);
+$currentPublicPage = basename($_SERVER['SCRIPT_NAME'] ?? '');
+$isMuseumHomepage = $currentPublicPage === 'index.php';
 if (isset($conn) && $conn instanceof mysqli) {
     require_once __DIR__ . '/visitor_tracking.php';
     museum_track_public_visit($conn);
@@ -56,65 +58,134 @@ if (isset($conn) && $conn instanceof mysqli) {
         }
         /* Navbar */
         .navbar-custom {
-            position: relative;
+            position: sticky;
+            top: 0;
             z-index: 1020;
-            background: linear-gradient(110deg, #a07010, #c8961e 48%, #d2a12b);
-            box-shadow: 0 3px 14px rgba(67, 45, 8, .2);
+            background: #fff;
+            border-bottom: 1px solid #e8e5db;
         }
-        .navbar-custom > .container { justify-content: center; }
+        .navbar-custom > .container {
+            justify-content: space-between;
+            gap: .75rem;
+        }
         .navbar-custom .navbar-brand {
+            min-width: 0;
+            flex: 0 1 auto;
             margin: 0;
             padding: .8rem 0;
-            color: #fff !important;
-            font-family: 'Lobster', 'Brush Script MT', cursive;
-            font-size: clamp(1.05rem, 3vw, 1.8rem);
-            font-weight: 400 !important;
+            color: #294631 !important;
+            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+            font-size: clamp(.95rem, 1.5vw, 1.1rem);
+            font-weight: 600 !important;
             letter-spacing: .025em;
             line-height: 1.2;
-            text-align: center;
-            text-shadow: 0 2px 3px rgba(74, 42, 4, .3);
+            text-align: left;
+            text-decoration: none;
         }
-        .navbar-custom .navbar-brand,
+        .navbar-custom .language-picker {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: .45rem;
+            margin-left: .25rem;
+            padding: .15rem .5rem;
+            border: 1px solid #e5dfcd;
+            border-radius: 999px;
+            color: #80600f;
+            background: #fbfaf6;
+            transition: box-shadow .15s ease, border-color .15s ease;
+        }
+        .navbar-custom .language-picker:focus-within {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 2px rgba(200, 150, 30, .2);
+        }
+        .navbar-custom .navbar-collapse {
+            flex-grow: 1;
+            justify-content: center;
+        }
+        .navbar-custom .navbar-nav {
+            gap: .15rem;
+        }
         .navbar-custom .nav-link {
-            color: #fff !important;
+            position: relative;
+            padding: .75rem .5rem !important;
+            color: #294631 !important;
+            font-size: .8rem;
+            font-weight: 600;
+            letter-spacing: .045em;
+            text-transform: uppercase;
+            white-space: nowrap;
         }
-        .navbar-custom .nav-link:hover {
-            color: var(--dark) !important;
+        .navbar-custom .nav-link::after {
+            position: absolute;
+            right: .5rem;
+            bottom: .35rem;
+            left: .5rem;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--gold);
+            content: "";
+            transform: scaleX(0);
+            transform-origin: center;
+            transition: transform .18s ease;
         }
-        .navbar-custom .dropdown-menu {
-            background: #2d2010;
-            border: 1px solid var(--gold-dark);
-            margin-top: 4px;
-            border-radius: 8px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        .navbar-custom .nav-link:hover:not(.is-active),
+        .navbar-custom .nav-link:focus-visible:not(.is-active) {
+            color: #80600f !important;
         }
-        .navbar-custom .dropdown-item {
-            color: #f0d88a;
-            font-size: 0.9rem;
-            padding: 8px 16px;
+        .navbar-custom .nav-link:hover::after,
+        .navbar-custom .nav-link:focus-visible::after,
+        .navbar-custom .nav-link.is-active::after,
+        .navbar-custom .nav-link:active::after {
+            transform: scaleX(1);
         }
-        .navbar-custom .dropdown-item:hover {
-            background: rgba(200,150,30,0.25);
-            color: #fff;
+        .navbar-custom .nav-link.is-active {
+            color: #294631 !important;
+        }
+        .navbar-custom .nav-action-button {
+            border: 0;
+            background: transparent;
+            font-size: .8rem;
+            font-weight: 600;
         }
         .navbar-custom .language-picker .form-select {
             min-width: 120px;
-            color: #fff;
+            padding: .25rem 1.65rem .25rem .2rem;
+            border: 0;
+            border-radius: 0;
+            color: #44391e;
             background-color: transparent;
-            border-color: rgba(255,255,255,.8);
+            box-shadow: none;
         }
         .navbar-custom .language-picker .form-select option {
             color: #212529;
             background-color: #fff;
         }
         /* Mobile menu */
-        @media (max-width: 991px) {
+        @media (max-width: 1199.98px) {
+            .navbar-custom > .container {
+                flex-wrap: wrap;
+            }
+            .navbar-custom .navbar-brand {
+                order: 0;
+                flex: 1 1 0;
+            }
+            .navbar-custom .navbar-toggler {
+                order: 1;
+                margin-left: auto;
+            }
+            .navbar-custom .language-picker {
+                order: 2;
+                margin-left: .25rem;
+            }
             .navbar-custom .navbar-collapse {
+                order: 3;
+                flex-basis: 100%;
                 background: #fff;
                 border-radius: 12px;
                 padding: 8px 0 12px;
                 margin-top: 6px;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+                box-shadow: 0 8px 24px rgba(38, 48, 34, .12);
             }
             .navbar-custom .navbar-nav,
             .navbar-custom .navbar-nav .nav-item {
@@ -122,257 +193,40 @@ if (isset($conn) && $conn instanceof mysqli) {
             }
             .navbar-custom .nav-link {
                 padding: 11px 20px !important;
-                border-bottom: 1px solid rgba(200,150,30,0.18);
+                border-bottom: 1px solid #f0ead9;
                 font-size: 0.97rem;
-                color: #333 !important;
+                color: #294631 !important;
             }
-            .navbar-custom .nav-link:hover {
-                color: var(--gold-dark) !important;
-                background: rgba(200,150,30,0.06);
+            .navbar-custom .nav-link:hover:not(.is-active) {
+                color: #80600f !important;
+                background: #fbfaf6;
             }
-            .navbar-custom .navbar-nav .nav-item > .btn {
+            .navbar-custom .nav-link:not(.is-active)::after {
+                display: none;
+            }
+            .navbar-custom .nav-link.is-active::after {
                 display: block;
-                width: calc(100% - 40px);
-                margin: 8px 20px !important;
-                padding: 10px 12px;
-                text-align: left;
-                color: #fff !important;
-                background: var(--gold);
-                border-color: var(--gold-dark);
-            }
-            .navbar-custom .language-picker {
-                display: flex;
-                justify-content: flex-end;
-                padding: 10px 20px 2px;
-            }
-            .navbar-custom .language-picker .form-select {
-                width: min(100%, 220px);
-                color: #333;
-                background-color: #fff;
-                border-color: var(--gold);
-            }
-            /* Dropdown trên mobile mở thẳng, không cần hover */
-            .navbar-custom .dropdown-menu {
-                background: rgba(255,255,255,0.05);
-                border: none;
-                border-radius: 0;
-                box-shadow: none;
-                padding: 0;
-                margin: 0;
-            }
-            .navbar-custom .dropdown-item {
-                padding: 10px 36px;
-                border-bottom: 1px solid rgba(200,150,30,0.1);
-                font-size: 0.9rem;
-            }
-            .navbar-custom .dropdown-item:last-child {
-                border-bottom: none;
-            }
-            .navbar-custom .dropdown-toggle::after {
-                float: right;
-                margin-top: 6px;
+                right: 20px;
+                bottom: 0;
+                left: 20px;
             }
         }
         @media (max-width: 575.98px) {
             .navbar-custom .navbar-brand {
-                min-width: 0;
-                font-size: clamp(1rem, 5vw, 1.35rem);
+                max-width: 42%;
+                font-size: clamp(.8rem, 3.8vw, 1.1rem);
                 white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .navbar-custom .language-picker .form-select {
+                width: 88px;
+                min-width: 88px;
+                padding-left: .2rem;
+                padding-right: 1.5rem;
+                font-size: .75rem;
             }
         }
-        @media (min-width: 992px) {
-            .navbar-custom .navbar-collapse {
-                order: 1;
-            }
-            .navbar-custom [data-site-language] {
-                order: 2;
-                margin-left: 0.75rem !important;
-                margin-right: 0 !important;
-            }
-        }
-            .museum-quick-tools {
-                position: fixed;
-                z-index: 1040;
-                right: max(1rem, env(safe-area-inset-right));
-                bottom: max(1rem, env(safe-area-inset-bottom));
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-            }
-            body.modal-open .museum-quick-tools {
-                display: none !important;
-            }
-            .museum-quick-tools-toggle {
-                position: relative;
-                display: grid;
-                width: 68px;
-                height: 68px;
-                place-items: center;
-                border: 2px solid #fff4cf;
-                border-radius: 50%;
-                background: radial-gradient(circle at 35% 25%, #f5d477, #c8961e 58%, #9a6410);
-                color: #382508;
-                box-shadow: 0 7px 22px rgba(51, 35, 7, .35), 0 0 0 5px rgba(240, 192, 64, .2);
-                cursor: grab;
-                touch-action: none;
-                user-select: none;
-                transition: transform .2s ease, box-shadow .2s ease;
-            }
-            .museum-quick-tools-toggle.is-dragging {
-                cursor: grabbing;
-                transform: none;
-                transition: none;
-            }
-            .museum-quick-tools-toggle::after {
-                position: absolute;
-                right: 3px;
-                bottom: 0;
-                width: 17px;
-                height: 15px;
-                border-right: 2px solid #fff4cf;
-                border-bottom: 2px solid #fff4cf;
-                border-radius: 0 0 10px 0;
-                background: #c8961e;
-                clip-path: polygon(0 0, 100% 35%, 15% 100%);
-                content: "";
-            }
-            .museum-quick-tools-toggle:hover,
-            .museum-quick-tools-toggle:focus-visible {
-                transform: translateY(-3px);
-                box-shadow: 0 10px 25px rgba(51, 35, 7, .4), 0 0 0 7px rgba(240, 192, 64, .24);
-            }
-            .museum-quick-tools-toggle:focus-visible {
-                outline: 3px solid #fff;
-                outline-offset: 4px;
-            }
-            .museum-quick-tools-toggle .chhan-mask-icon {
-                width: 43px;
-                height: 43px;
-                object-fit: contain;
-                pointer-events: none;
-            }
-            .museum-quick-tools-menu {
-                position: absolute;
-                right: 0;
-                bottom: 86px;
-                width: min(245px, calc(100vw - 24px));
-                padding: 0 .1rem;
-                transform-origin: bottom right;
-                animation: museum-quick-tools-pop .2s ease-out both;
-            }
-            .museum-quick-tools-menu[hidden] { display: none !important; }
-            .museum-quick-tools-menu--below {
-                top: 86px;
-                bottom: auto;
-                transform-origin: top right;
-            }
-            .museum-quick-tools-list {
-                position: relative;
-                display: grid;
-                gap: .3rem;
-                padding: .2rem 0;
-            }
-            .museum-quick-tools-list::before {
-                position: absolute;
-                top: 16px;
-                bottom: 16px;
-                left: 14px;
-                border-left: 1px dashed rgba(160, 112, 16, .5);
-                content: "";
-            }
-            .museum-quick-tools-action {
-                position: relative;
-                display: grid;
-                grid-template-columns: 28px 20px minmax(0, 1fr);
-                min-height: 38px;
-                align-items: center;
-                gap: .4rem;
-                padding: .2rem .4rem;
-                border: 0;
-                border-radius: 999px;
-                background: rgba(255, 251, 235, .96);
-                color: #382f20;
-                text-align: left;
-                text-decoration: none;
-                box-shadow: 0 3px 12px rgba(51, 35, 7, .2);
-                transition: background .2s ease, transform .2s ease, box-shadow .2s ease;
-            }
-            .museum-quick-tools-action:hover,
-            .museum-quick-tools-action:focus-visible {
-                background: #fffdf6;
-                color: #5b3b0d;
-                transform: translateX(-3px);
-                box-shadow:
-                    0 0 0 2px rgba(255,244,204,.96),
-                    0 0 14px 4px rgba(255,194,41,.78),
-                    0 0 28px 8px rgba(255,166,0,.4),
-                    0 5px 16px rgba(51,35,7,.24);
-            }
-            .museum-quick-tools-action:focus-visible {
-                outline: 2px solid #a07010;
-                outline-offset: 1px;
-            }
-            .museum-quick-tools-arrow {
-                z-index: 1;
-                display: grid;
-                width: 27px;
-                height: 27px;
-                place-items: center;
-                border: 1px solid #e8d59f;
-                border-radius: 50%;
-                background: #fff7e2;
-                color: #a07010;
-                font-size: .7rem;
-            }
-            .museum-quick-tools-icon {
-                color: #a07010;
-                text-align: center;
-            }
-            .museum-quick-tools-action strong { display: block; font-size: .82rem; }
-            .museum-quick-tools-language {
-                display: grid;
-                grid-template-columns: 28px 20px minmax(0, 1fr);
-                min-height: 38px;
-                align-items: center;
-                gap: .4rem;
-                padding: .2rem .4rem;
-                border: 0;
-                border-radius: 999px;
-                background: rgba(255, 251, 235, .96);
-                box-shadow: 0 3px 12px rgba(51, 35, 7, .2);
-                transition: background .2s ease, transform .2s ease, box-shadow .2s ease;
-            }
-            .museum-quick-tools-language:hover,
-            .museum-quick-tools-language:focus-within {
-                background: #fffdf6;
-                transform: translateX(-3px);
-                box-shadow:
-                    0 0 0 2px rgba(255,244,204,.96),
-                    0 0 14px 4px rgba(255,194,41,.78),
-                    0 0 28px 8px rgba(255,166,0,.4),
-                    0 5px 16px rgba(51,35,7,.24);
-            }
-            .museum-quick-tools-language .form-select {
-                min-width: 0;
-                border-color: rgba(160, 112, 16, .32);
-                color: #382f20;
-            }
-            @keyframes museum-quick-tools-pop {
-                from { opacity: 0; transform: translateY(8px) scale(.96); }
-                to { opacity: 1; transform: translateY(0) scale(1); }
-            }
-            @media (max-width: 420px) {
-                .museum-quick-tools { right: 12px; bottom: 16px; }
-                .museum-quick-tools-toggle { width: 60px; height: 60px; }
-                .museum-quick-tools-menu:not(.museum-quick-tools-menu--below) { bottom: 76px; }
-                .museum-quick-tools-menu--below { top: 76px; }
-            }
-            @media (prefers-reduced-motion: reduce) {
-                .museum-quick-tools-toggle,
-                .museum-quick-tools-action,
-                .museum-quick-tools-language { transition: none; }
-                .museum-quick-tools-menu { animation: none; }
-            }
         /* Headings & text */
         .text-primary-custom { color: var(--gold) !important; }
         .text-gold { color: var(--gold) !important; }
@@ -491,197 +345,69 @@ if (isset($conn) && $conn instanceof mysqli) {
         }
     </style>
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
+<body<?= $isMuseumHomepage ? ' class="museum-homepage"' : '' ?>>
+    <nav class="navbar navbar-expand-xl navbar-light navbar-custom">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="index.php"
-               data-machine-translate>
-                Bảo tàng Văn hóa Dân tộc Khmer
+            <a class="navbar-brand fw-bold" href="index.php">
+                <span data-machine-translate>Bảo tàng Văn hóa Dân tộc Khmer</span>
             </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#publicNavbar" aria-controls="publicNavbar"
+                    aria-expanded="false" aria-label="Mở menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="publicNavbar">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link<?= $currentPublicPage === 'review.php' ? ' is-active' : '' ?>"
+                           href="./review.php"<?= $currentPublicPage === 'review.php' ? ' aria-current="page"' : '' ?>>
+                            <span data-machine-translate>Đánh giá bảo tàng</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link nav-action-button" type="button"
+                                data-bs-toggle="modal" data-bs-target="#artifactQrScannerModal"
+                                data-qr-nav-trigger>
+                            <span data-machine-translate>Quét QR hiện vật</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link<?= $currentPublicPage === 'register.php' ? ' is-active' : '' ?>"
+                           href="register.php"<?= $currentPublicPage === 'register.php' ? ' aria-current="page"' : '' ?>>
+                            <span data-machine-translate>Đăng ký tham quan</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="tel:<?= htmlspecialchars($hotlineTel, ENT_QUOTES, 'UTF-8') ?>">
+                            <span data-machine-translate>Gọi hotline</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            <div class="language-picker">
+                <label class="visually-hidden" for="siteLanguage" data-machine-translate>Chọn ngôn ngữ</label>
+                <select id="siteLanguage" class="form-select form-select-sm"
+                        data-site-language aria-label="Chọn ngôn ngữ"
+                        data-machine-translate-attribute="aria-label">
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="en">English</option>
+                    <option value="km">ភាសាខ្មែរ</option>
+                </select>
+            </div>
         </div>
     </nav>
-    <aside class="museum-quick-tools" id="museumQuickTools">
-        <section class="museum-quick-tools-menu" id="museumQuickToolsMenu" aria-label="Tiện ích nhanh" hidden>
-            <div class="museum-quick-tools-list">
-                <a class="museum-quick-tools-action" href="./review.php" data-quick-tools-close>
-                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
-                    <i class="fas fa-star museum-quick-tools-icon" aria-hidden="true"></i>
-                    <strong data-machine-translate>Đánh giá bảo tàng</strong>
-                </a>
-                <button class="museum-quick-tools-action w-100" type="button"
-                        data-bs-toggle="modal" data-bs-target="#artifactQrScannerModal"
-                        data-quick-tools-close>
-                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
-                    <i class="fas fa-qrcode museum-quick-tools-icon" aria-hidden="true"></i>
-                    <strong data-machine-translate>Quét QR hiện vật</strong>
-                </button>
-                <a class="museum-quick-tools-action" href="register.php" data-quick-tools-close>
-                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
-                    <i class="fas fa-calendar-check museum-quick-tools-icon" aria-hidden="true"></i>
-                    <strong data-machine-translate>Đăng ký tham quan</strong>
-                </a>
-                <a class="museum-quick-tools-action" href="tel:<?= htmlspecialchars($hotlineTel, ENT_QUOTES, 'UTF-8') ?>">
-                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
-                    <i class="fas fa-phone museum-quick-tools-icon" aria-hidden="true"></i>
-                    <strong data-machine-translate>Gọi hotline</strong>
-                </a>
-                <div class="museum-quick-tools-language">
-                    <span class="museum-quick-tools-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
-                    <i class="fas fa-language museum-quick-tools-icon" aria-hidden="true"></i>
-                    <label class="visually-hidden" for="siteLanguage" data-machine-translate>Chọn ngôn ngữ</label>
-                    <select id="siteLanguage" class="form-select form-select-sm"
-                            data-site-language aria-label="Chọn ngôn ngữ">
-                        <option value="vi">Tiếng Việt</option>
-                        <option value="en">English</option>
-                        <option value="km">ភាសាខ្មែរ</option>
-                    </select>
-                </div>
-            </div>
-        </section>
-        <button class="museum-quick-tools-toggle" id="museumQuickToolsToggle" type="button"
-                aria-controls="museumQuickToolsMenu" aria-expanded="false" aria-label="Mở tiện ích bảo tàng"
-                title="Nhấn đúp để chọn khung check-in, nhấn giữ để về trang chủ">
-            <img class="chhan-mask-icon" src="images/chhan-mask.svg" alt="" draggable="false">
-        </button>
-    </aside>
     <script>
     (() => {
-        const quickTools = document.getElementById('museumQuickTools');
-        const toggle = document.getElementById('museumQuickToolsToggle');
-        const menu = document.getElementById('museumQuickToolsMenu');
-        if (!quickTools || !toggle || !menu) return;
-
-        let lastToggleClickAt = 0;
-        let activeDrag = null;
-        let suppressNextToggleClick = false;
-        let suppressToggleClickTimer = 0;
-        let longPressTimer = 0;
-        const updateMenuPlacement = () => {
-            const bounds = quickTools.getBoundingClientRect();
-            const menuWidth = parseFloat(window.getComputedStyle(menu).width) || 0;
-            const maxMenuLeft = Math.max(12, window.innerWidth - menuWidth - 12);
-            const preferLeftAlignment = bounds.left + bounds.width / 2 < window.innerWidth / 2;
-            const preferredMenuLeft = preferLeftAlignment ? bounds.left : bounds.right - menuWidth;
-            const menuLeft = Math.max(12, Math.min(maxMenuLeft, preferredMenuLeft));
-            const openBelow = bounds.top + bounds.height / 2 < window.innerHeight / 2;
-            menu.style.left = (menuLeft - bounds.left) + 'px';
-            menu.style.right = 'auto';
-            menu.classList.toggle('museum-quick-tools-menu--below', openBelow);
-        };
-        const positionQuickTools = (left, top) => {
-            const bounds = quickTools.getBoundingClientRect();
-            const maxLeft = Math.max(8, window.innerWidth - bounds.width - 8);
-            const maxTop = Math.max(8, window.innerHeight - bounds.height - 8);
-            quickTools.style.left = Math.max(8, Math.min(maxLeft, left)) + 'px';
-            quickTools.style.top = Math.max(8, Math.min(maxTop, top)) + 'px';
-            quickTools.style.right = 'auto';
-            quickTools.style.bottom = 'auto';
-            updateMenuPlacement();
-        };
-        const setMenuOpen = open => {
-            menu.hidden = !open;
-            toggle.setAttribute('aria-expanded', String(open));
-            toggle.setAttribute('aria-label', open ? 'Đóng tiện ích bảo tàng' : 'Mở tiện ích bảo tàng');
-            if (open) updateMenuPlacement();
-        };
-
-        toggle.addEventListener('pointerdown', event => {
-            if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
-            const bounds = quickTools.getBoundingClientRect();
-            const pointerId = event.pointerId;
-            activeDrag = {
-                pointerId,
-                startX: event.clientX,
-                startY: event.clientY,
-                startLeft: bounds.left,
-                startTop: bounds.top,
-                moved: false,
-                longPressed: false
-            };
-            toggle.setPointerCapture(event.pointerId);
-            window.clearTimeout(longPressTimer);
-            longPressTimer = window.setTimeout(() => {
-                if (!activeDrag || activeDrag.pointerId !== pointerId || activeDrag.moved) return;
-                activeDrag.longPressed = true;
-                suppressNextToggleClick = true;
-                window.clearTimeout(suppressToggleClickTimer);
-                suppressToggleClickTimer = window.setTimeout(() => {
-                    suppressNextToggleClick = false;
-                }, 800);
-                lastToggleClickAt = 0;
-                setMenuOpen(false);
-                window.location.assign('index.php');
-            }, 700);
-        });
-        toggle.addEventListener('pointermove', event => {
-            if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
-            const deltaX = event.clientX - activeDrag.startX;
-            const deltaY = event.clientY - activeDrag.startY;
-            if (!activeDrag.moved && Math.abs(deltaX) + Math.abs(deltaY) < 6) return;
-            if (!activeDrag.moved) {
-                activeDrag.moved = true;
-                window.clearTimeout(longPressTimer);
-                toggle.classList.add('is-dragging');
-                setMenuOpen(false);
-            }
-            positionQuickTools(activeDrag.startLeft + deltaX, activeDrag.startTop + deltaY);
-            event.preventDefault();
-        });
-        const finishQuickToolsDrag = event => {
-            if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
-            const wasDragged = activeDrag.moved;
-            const wasLongPressed = activeDrag.longPressed;
-            window.clearTimeout(longPressTimer);
-            activeDrag = null;
-            toggle.classList.remove('is-dragging');
-            if (wasDragged || wasLongPressed) {
-                suppressNextToggleClick = true;
-                window.clearTimeout(suppressToggleClickTimer);
-                suppressToggleClickTimer = window.setTimeout(() => {
-                    suppressNextToggleClick = false;
-                }, 500);
-                lastToggleClickAt = 0;
-            }
-        };
-        toggle.addEventListener('pointerup', finishQuickToolsDrag);
-        toggle.addEventListener('pointercancel', finishQuickToolsDrag);
-        toggle.addEventListener('click', event => {
-            if (suppressNextToggleClick) {
-                suppressNextToggleClick = false;
-                window.clearTimeout(suppressToggleClickTimer);
-                event.preventDefault();
-                return;
-            }
-            const now = Date.now();
-            if (event.detail > 1 || now - lastToggleClickAt < 450) {
-                lastToggleClickAt = 0;
-                setMenuOpen(false);
-                window.location.assign('scan_artifact.php#checkin-frame-title');
-                return;
-            }
-            lastToggleClickAt = now;
-            setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true');
-        });
-        quickTools.querySelectorAll('[data-quick-tools-close]').forEach(action => {
-            action.addEventListener('click', () => setMenuOpen(false));
-        });
-        document.addEventListener('click', event => {
-            if (!quickTools.contains(event.target)) {
-                setMenuOpen(false);
+        const qrNavTrigger = document.querySelector('[data-qr-nav-trigger]');
+        if (!qrNavTrigger) return;
+        document.addEventListener('shown.bs.modal', event => {
+            if (event.target && event.target.id === 'artifactQrScannerModal') {
+                qrNavTrigger.classList.add('is-active');
             }
         });
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !menu.hidden) {
-                setMenuOpen(false);
-                toggle.focus();
-            }
-        });
-        window.addEventListener('resize', () => {
-            if (quickTools.style.left !== '') {
-                const bounds = quickTools.getBoundingClientRect();
-                positionQuickTools(bounds.left, bounds.top);
-            } else if (!menu.hidden) {
-                updateMenuPlacement();
+        document.addEventListener('hidden.bs.modal', event => {
+            if (event.target && event.target.id === 'artifactQrScannerModal') {
+                qrNavTrigger.classList.remove('is-active');
             }
         });
     })();

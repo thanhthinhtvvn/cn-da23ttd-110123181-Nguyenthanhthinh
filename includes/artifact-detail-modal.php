@@ -1,17 +1,83 @@
-<div class="modal fade" id="artifactDetailModal" tabindex="-1" aria-labelledby="artifactDetailModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+<div class="modal fade artifact-detail-modal" id="artifactDetailModal" tabindex="-1"
+     aria-label="Chi tiết hiện vật" data-machine-translate-attribute="aria-label" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable artifact-detail-modal-dialog">
         <div class="modal-content border-0 shadow artifact-detail-modal-content">
-            <div class="modal-header text-white" style="background:#C8961E;">
-                <h5 class="modal-title fw-bold" id="artifactDetailModalTitle" data-machine-translate>Chi tiết hiện vật</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng" data-machine-translate-attribute="aria-label"></button>
-            </div>
-            <div class="modal-body p-3 p-md-4" id="artifactDetailModalBody">
+            <button type="button" class="btn-close artifact-detail-modal-close"
+                    data-bs-dismiss="modal" aria-label="Đóng"
+                    data-machine-translate-attribute="aria-label"></button>
+            <div class="modal-body p-0" id="artifactDetailModalBody">
                 <p class="text-center text-muted mb-0" data-machine-translate>Đang tải thông tin hiện vật...</p>
             </div>
         </div>
     </div>
 </div>
 <style>
+    .artifact-detail-modal-dialog {
+        width: calc(100vw - 2rem);
+        max-width: 1240px;
+        margin: .75rem auto;
+    }
+    .artifact-detail-modal-content {
+        position: relative;
+        max-height: calc(100vh - 1.5rem);
+        overflow: hidden;
+        border-radius: 1rem;
+        background: #fff;
+    }
+    .artifact-detail-modal .modal-body {
+        max-height: calc(100vh - 1.5rem);
+        overflow: auto;
+        border-radius: 1rem;
+    }
+    .artifact-detail-modal-close {
+        position: absolute;
+        z-index: 5;
+        top: .9rem;
+        right: .9rem;
+        padding: .8rem;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, .92);
+        opacity: .9;
+    }
+    #artifactDetailModal #artifactDetailContent {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+        min-height: calc(100vh - 2rem);
+        max-width: none;
+        margin: 0;
+        padding: clamp(1.5rem, 4vw, 3.5rem);
+        gap: clamp(1.5rem, 4vw, 3.5rem);
+    }
+    #artifactDetailModal .artifact-detail-visual { top: 1.5rem; }
+    #artifactDetailModal #artifactDetailContent .artifact-detail-image-zoom {
+        min-height: min(68vh, 720px);
+        border-radius: .65rem;
+    }
+    #artifactDetailModal #artifactDetailContent .artifact-detail-image-zoom img {
+        max-height: 68vh;
+    }
+    @media (max-width: 767.98px) {
+        .artifact-detail-modal-dialog {
+            width: calc(100vw - 1rem);
+            margin: .5rem auto;
+        }
+        #artifactDetailModal #artifactDetailContent {
+            padding: 3.5rem 1rem 1.5rem;
+            gap: 1.25rem;
+        }
+        #artifactDetailModal #artifactDetailContent .artifact-detail-image-zoom {
+            min-height: min(48vh, 390px);
+        }
+        #artifactDetailModal #artifactDetailContent .artifact-detail-image-zoom img {
+            max-height: 48vh;
+        }
+    }
+    @media (max-width: 575.98px) {
+        #artifactDetailModal #artifactDetailContent {
+            grid-template-columns: 1fr;
+            min-height: 0;
+        }
+    }
     #artifactDetailModal.show .artifact-detail-modal-content {
         animation: artifact-detail-modal-open .48s cubic-bezier(.2,.8,.2,1) both;
     }
@@ -92,16 +158,14 @@
             }
             if (requestId !== activeRequest) return;
 
-            modalBody.replaceChildren(
-                ...Array.from(details.childNodes, node => document.importNode(node, true))
-            );
+            modalBody.replaceChildren(document.importNode(details, true));
         } catch (error) {
             if (error.name === 'AbortError' || requestId !== activeRequest) return;
             console.error('Could not load artifact details:', error);
             const message = document.createElement('p');
             message.className = 'text-center text-danger mb-0';
             message.setAttribute('data-machine-translate', '');
-            message.textContent = 'Không thể tải thông tin hiện vật. Hãy thử quét lại.';
+            message.textContent = 'Không thể tải thông tin hiện vật. Vui lòng thử lại.';
             modalBody.replaceChildren(message);
         }
     };

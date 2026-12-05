@@ -1,28 +1,56 @@
 <?php
 require_once 'config/db.php';
-$page_title = 'Chụp ảnh check-in - Bảo tàng Khmer';
-include 'includes/header.php';
+$isPhotoBoothEmbedded = defined('MUSEUM_PHOTOBOOTH_EMBEDDED');
+if (!$isPhotoBoothEmbedded) {
+    $page_title = 'Chụp ảnh check-in - Bảo tàng Khmer';
+    include 'includes/header.php';
+}
 ?>
 <style>
     .artifact-checkin-page {
-        max-width: 860px;
+        width: 100%;
+        max-width: none;
         margin: 0 auto;
+    }
+    .checkin-feature-section {
+        border-top: 1px solid rgba(200, 150, 30, .18);
+        border-bottom: 1px solid rgba(200, 150, 30, .18);
+        background: #f7f1df;
     }
     .checkin-card {
         border: 1px solid rgba(160, 112, 16, .2);
         border-radius: 1rem;
         background: #fff;
     }
+    .checkin-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+        align-items: start;
+        gap: clamp(1.25rem, 3vw, 2rem);
+    }
+    .checkin-workspace > * {
+        min-width: 0;
+    }
+    .checkin-frame-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .65rem;
+    }
+    .checkin-frame-picker > p {
+        font-size: .88rem;
+        line-height: 1.55;
+    }
     .frame-choice {
         display: flex;
-        min-height: 100%;
+        min-height: 82px;
         align-items: center;
-        gap: .75rem;
-        padding: .8rem;
+        gap: .6rem;
+        padding: .65rem;
         border: 2px solid #e8e1d2;
         border-radius: .8rem;
         background: #fff;
         color: #3b3426;
+        font-size: .9rem;
         text-align: left;
         transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
     }
@@ -137,127 +165,148 @@ include 'includes/header.php';
         border: 0;
         border-radius: 0;
     }
+    @media (min-width: 1200px) {
+        .checkin-stage-layout.has-result {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
+            gap: clamp(.75rem, 2vw, 1.5rem);
+        }
+        .checkin-stage-layout.has-result > * {
+            min-width: 0;
+        }
+        .checkin-stage-layout.has-result > .checkin-result {
+            margin-top: 0 !important;
+        }
+    }
+    @media (max-width: 767.98px) {
+        .checkin-workspace {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1.5rem;
+        }
+        #checkin-stage {
+            grid-row: 1;
+        }
+        .checkin-frame-picker {
+            grid-row: 2;
+        }
+    }
     @media (max-width: 576px) {
-        .frame-choice { padding: .55rem; font-size: .9rem; }
+        .frame-choice { min-height: 72px; padding: .5rem; font-size: .82rem; }
         .frame-swatch { width: 2rem; height: 3.8rem; }
         .checkin-photobooth { width: min(100%, 320px); }
         .checkin-result-image-frame { width: min(100%, 320px); }
     }
 </style>
-<main class="container my-4 my-md-5 artifact-checkin-page">
-    <section class="card checkin-card shadow-sm">
-        <div class="card-body p-3 p-md-4">
-            <section aria-labelledby="checkin-frame-title">
-                <h2 id="checkin-frame-title" class="visually-hidden">Chọn khung ảnh Khmer</h2>
-                <p class="small text-muted text-center mb-3">Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.</p>
-                <div class="row g-2">
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <button class="frame-choice is-selected w-100" type="button" data-checkin-frame="lotus" aria-pressed="true">
-                            <span class="frame-swatch frame-swatch--lotus" aria-hidden="true"><img src="images/photobooth/sen-vang.svg" alt=""></span>
-                            <span><strong>Múa Chằn</strong></span>
-                        </button>
+<main class="checkin-feature-section" id="photo-checkin">
+    <div class="container-fluid px-3 px-md-4 px-xxl-5 py-5">
+        <div class="artifact-checkin-page">
+            <section class="card checkin-card shadow-sm">
+                <div class="card-body p-3 p-md-4">
+                    <div class="checkin-workspace">
+                        <section id="checkin-stage" aria-live="polite">
+                            <div id="checkin-stage-layout" class="checkin-stage-layout">
+                                <div class="checkin-live-preview">
+                                    <div id="checkin-camera-frame" class="checkin-photobooth mb-3" data-frame="lotus">
+                                        <div class="checkin-photo-slots">
+                                            <button class="checkin-photo-slot is-current" type="button" data-checkin-slot="0"
+                                                    aria-label="Ô ảnh 1, chọn để chụp hoặc thay ảnh" aria-pressed="true">
+                                                <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 1">
+                                            </button>
+                                            <button class="checkin-photo-slot" type="button" data-checkin-slot="1"
+                                                    aria-label="Ô ảnh 2, chọn để chụp hoặc thay ảnh" aria-pressed="false">
+                                                <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 2">
+                                            </button>
+                                            <button class="checkin-photo-slot" type="button" data-checkin-slot="2"
+                                                    aria-label="Ô ảnh 3, chọn để chụp hoặc thay ảnh" aria-pressed="false">
+                                                <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 3">
+                                            </button>
+                                            <button class="checkin-photo-slot" type="button" data-checkin-slot="3"
+                                                    aria-label="Ô ảnh 4, chọn để chụp hoặc thay ảnh" aria-pressed="false">
+                                                <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 4">
+                                            </button>
+                                        </div>
+                                        <video id="checkin-camera-video" class="d-none" playsinline muted></video>
+                                    </div>
+                                    <p id="checkin-camera-message" class="small text-muted text-center" role="status" aria-live="polite">
+                                        Chạm vào ô muốn chụp, nhấn Chụp ảnh để mở camera. Cần đủ 4 ảnh để tạo dải photobooth.
+                                    </p>
+                                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                                        <button id="checkin-capture" class="btn btn-danger" type="button">
+                                            <i class="fas fa-camera me-1"></i>Chụp ảnh 1/4
+                                        </button>
+                                        <label class="btn btn-outline-secondary mb-0" for="checkin-photo-file">
+                                            <i class="fas fa-image me-1"></i>Chọn ảnh (tối đa 4)
+                                        </label>
+                                        <input id="checkin-photo-file" class="visually-hidden" type="file" accept="image/*" multiple>
+                                    </div>
+                                </div>
+                                <div id="checkin-result" class="checkin-result mt-4 d-none">
+                                    <h3 class="h6 fw-bold text-center">Dải photobooth của bạn</h3>
+                                    <img id="checkin-result-image" class="checkin-result-image-frame" alt="Dải photobooth check-in gồm bốn ảnh">
+                                    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+                                        <a id="checkin-download" class="btn btn-warning text-white" download="photobooth-bao-tang-khmer.jpg">
+                                            <i class="fas fa-download me-1"></i>Tải ảnh về
+                                        </a>
+                                        <button id="checkin-share" class="btn btn-outline-success" type="button">
+                                            <i class="fas fa-share-alt me-1"></i>Chia sẻ
+                                        </button>
+                                        <button id="checkin-edit-photo" class="btn btn-outline-primary" type="button"
+                                                aria-controls="checkin-edit-panel" aria-expanded="false">
+                                            <i class="fas fa-edit me-1"></i>Sửa 1 ảnh
+                                        </button>
+                                        <button id="checkin-retake" class="btn btn-outline-secondary" type="button">
+                                            <i class="fas fa-redo me-1"></i>Làm lại 4 ảnh
+                                        </button>
+                                    </div>
+                                    <div id="checkin-edit-panel" class="d-none mt-3 p-3 border rounded-3 bg-light">
+                                        <div class="row g-2 align-items-end">
+                                            <div class="col-12 col-sm-5">
+                                                <label class="form-label small mb-1" for="checkin-edit-slot">Ô ảnh cần sửa</label>
+                                                <select id="checkin-edit-slot" class="form-select">
+                                                    <option value="0">Ô ảnh 1</option>
+                                                    <option value="1">Ô ảnh 2</option>
+                                                    <option value="2">Ô ảnh 3</option>
+                                                    <option value="3">Ô ảnh 4</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-12 col-sm-7">
+                                                <label class="form-label small mb-1" for="checkin-edit-file">Ảnh thay thế</label>
+                                                <input id="checkin-edit-file" class="form-control" type="file" accept="image/*">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="checkin-frame-picker" aria-labelledby="checkin-frame-title">
+                            <h2 id="checkin-frame-title" class="h6 fw-bold mb-2">Chọn khung ảnh</h2>
+                            <p class="small text-muted mb-3">Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.</p>
+                            <div class="checkin-frame-grid">
+                                <button class="frame-choice is-selected w-100" type="button" data-checkin-frame="lotus" aria-pressed="true">
+                                    <span class="frame-swatch frame-swatch--lotus" aria-hidden="true"><img src="images/photobooth/sen-vang.svg" alt=""></span>
+                                    <span><strong>Múa Chằn</strong></span>
+                                </button>
+                                <button class="frame-choice w-100" type="button" data-checkin-frame="mask" aria-pressed="false">
+                                    <span class="frame-swatch frame-swatch--mask" aria-hidden="true"><img src="images/photobooth/mua-chan.svg" alt=""></span>
+                                    <span><strong>Nghệ thuật Âm nhạc</strong></span>
+                                </button>
+                                <button class="frame-choice w-100" type="button" data-checkin-frame="mekong" aria-pressed="false">
+                                    <span class="frame-swatch frame-swatch--mekong" aria-hidden="true"><img src="images/photobooth/mekong.svg" alt=""></span>
+                                    <span><strong>Đua Ghe Ngo</strong></span>
+                                </button>
+                                <button class="frame-choice w-100" type="button" data-checkin-frame="night" aria-pressed="false">
+                                    <span class="frame-swatch frame-swatch--night" aria-hidden="true"><img src="images/photobooth/dem-hoi.svg" alt=""></span>
+                                    <span><strong>Múa Rom Vong</strong></span>
+                                </button>
+                            </div>
+                        </section>
                     </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <button class="frame-choice w-100" type="button" data-checkin-frame="mask" aria-pressed="false">
-                            <span class="frame-swatch frame-swatch--mask" aria-hidden="true"><img src="images/photobooth/mua-chan.svg" alt=""></span>
-                            <span><strong>Nghệ thuật Âm nhạc</strong></span>
-                        </button>
-                    </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <button class="frame-choice w-100" type="button" data-checkin-frame="mekong" aria-pressed="false">
-                            <span class="frame-swatch frame-swatch--mekong" aria-hidden="true"><img src="images/photobooth/mekong.svg" alt=""></span>
-                            <span><strong>Đua Ghe Ngo</strong></span>
-                        </button>
-                    </div>
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <button class="frame-choice w-100" type="button" data-checkin-frame="night" aria-pressed="false">
-                            <span class="frame-swatch frame-swatch--night" aria-hidden="true"><img src="images/photobooth/dem-hoi.svg" alt=""></span>
-                            <span><strong>Múa Rom Vong</strong></span>
-                        </button>
-                    </div>
+                    <canvas id="checkin-output-canvas" class="d-none"></canvas>
                 </div>
             </section>
-
-            <section id="checkin-stage" class="mt-4" aria-live="polite">
-                <div id="checkin-camera-frame" class="checkin-photobooth mb-3" data-frame="lotus">
-                    <div class="checkin-photo-slots">
-                        <button class="checkin-photo-slot is-current" type="button" data-checkin-slot="0"
-                                aria-label="Ô ảnh 1, chọn để chụp hoặc thay ảnh" aria-pressed="true">
-                            <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 1">
-                        </button>
-                        <button class="checkin-photo-slot" type="button" data-checkin-slot="1"
-                                aria-label="Ô ảnh 2, chọn để chụp hoặc thay ảnh" aria-pressed="false">
-                            <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 2">
-                        </button>
-                        <button class="checkin-photo-slot" type="button" data-checkin-slot="2"
-                                aria-label="Ô ảnh 3, chọn để chụp hoặc thay ảnh" aria-pressed="false">
-                            <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 3">
-                        </button>
-                        <button class="checkin-photo-slot" type="button" data-checkin-slot="3"
-                                aria-label="Ô ảnh 4, chọn để chụp hoặc thay ảnh" aria-pressed="false">
-                            <img class="checkin-photo-slot-image d-none" alt="Ảnh photobooth 4">
-                        </button>
-                    </div>
-                    <video id="checkin-camera-video" class="d-none" playsinline muted></video>
-                </div>
-                <p id="checkin-camera-message" class="small text-muted text-center" role="status" aria-live="polite">
-                    Chạm vào ô muốn chụp, nhấn Chụp ảnh để mở camera. Cần đủ 4 ảnh để tạo dải photobooth.
-                </p>
-                <div class="d-flex flex-wrap justify-content-center gap-2">
-                    <button id="checkin-capture" class="btn btn-danger" type="button">
-                        <i class="fas fa-camera me-1"></i>Chụp ảnh 1/4
-                    </button>
-                    <label class="btn btn-outline-secondary mb-0" for="checkin-photo-file">
-                        <i class="fas fa-image me-1"></i>Chọn ảnh (tối đa 4)
-                    </label>
-                    <input id="checkin-photo-file" class="visually-hidden" type="file" accept="image/*" multiple>
-                </div>
-                <div id="checkin-result" class="checkin-result mt-4 d-none">
-                    <h3 class="h6 fw-bold text-center">Dải photobooth của bạn</h3>
-                    <img id="checkin-result-image" class="checkin-result-image-frame" alt="Dải photobooth check-in gồm bốn ảnh">
-                    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
-                        <a id="checkin-download" class="btn btn-warning text-white" download="photobooth-bao-tang-khmer.jpg">
-                            <i class="fas fa-download me-1"></i>Tải ảnh về
-                        </a>
-                        <a id="checkin-download-pdf" class="btn btn-danger" download="photobooth-bao-tang-khmer.pdf">
-                            <i class="fas fa-file-pdf me-1"></i>Tải PDF về máy
-                        </a>
-                        <button id="checkin-share" class="btn btn-outline-success" type="button">
-                            <i class="fas fa-share-alt me-1"></i>Chia sẻ
-                        </button>
-                        <button id="checkin-edit-photo" class="btn btn-outline-primary" type="button"
-                                aria-controls="checkin-edit-panel" aria-expanded="false">
-                            <i class="fas fa-edit me-1"></i>Sửa 1 ảnh
-                        </button>
-                        <button id="checkin-retake" class="btn btn-outline-secondary" type="button">
-                            <i class="fas fa-redo me-1"></i>Làm lại 4 ảnh
-                        </button>
-                    </div>
-                    <div id="checkin-edit-panel" class="d-none mt-3 p-3 border rounded-3 bg-light">
-                        <p class="small text-muted text-center mb-2">
-                            Chọn ô cần sửa rồi chọn ảnh thay thế. Ba ô còn lại sẽ được giữ nguyên.
-                        </p>
-                        <div class="row g-2 align-items-end">
-                            <div class="col-12 col-sm-5">
-                                <label class="form-label small mb-1" for="checkin-edit-slot">Ô ảnh cần sửa</label>
-                                <select id="checkin-edit-slot" class="form-select">
-                                    <option value="0">Ô ảnh 1</option>
-                                    <option value="1">Ô ảnh 2</option>
-                                    <option value="2">Ô ảnh 3</option>
-                                    <option value="3">Ô ảnh 4</option>
-                                </select>
-                            </div>
-                            <div class="col-12 col-sm-7">
-                                <label class="form-label small mb-1" for="checkin-edit-file">Ảnh thay thế</label>
-                                <input id="checkin-edit-file" class="form-control" type="file" accept="image/*">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <canvas id="checkin-output-canvas" class="d-none"></canvas>
         </div>
-    </section>
+    </div>
 </main>
 <script>
 (() => {
@@ -266,10 +315,10 @@ include 'includes/header.php';
     const checkinMessage = document.getElementById('checkin-camera-message');
     const checkinCapture = document.getElementById('checkin-capture');
     const photoFile = document.getElementById('checkin-photo-file');
+    const checkinStageLayout = document.getElementById('checkin-stage-layout');
     const result = document.getElementById('checkin-result');
     const resultImage = document.getElementById('checkin-result-image');
     const downloadLink = document.getElementById('checkin-download');
-    const downloadPdfLink = document.getElementById('checkin-download-pdf');
     const editPhotoButton = document.getElementById('checkin-edit-photo');
     const editPhotoPanel = document.getElementById('checkin-edit-panel');
     const editPhotoSlot = document.getElementById('checkin-edit-slot');
@@ -292,7 +341,6 @@ include 'includes/header.php';
     let captureInProgress = false;
     let outputGeneration = 0;
     let outputImageUrl = '';
-    let outputPdfUrl = '';
 
     const captureButtonLabel = () => {
         const label = photos[activeSlotIndex] ? 'Chụp lại ô' : 'Chụp ảnh';
@@ -302,16 +350,12 @@ include 'includes/header.php';
     const invalidateGeneratedResult = () => {
         outputGeneration += 1;
         result.classList.add('d-none');
+        checkinStageLayout.classList.remove('has-result');
         resultImage.removeAttribute('src');
         downloadLink.removeAttribute('href');
-        downloadPdfLink.removeAttribute('href');
         if (outputImageUrl) {
             URL.revokeObjectURL(outputImageUrl);
             outputImageUrl = '';
-        }
-        if (outputPdfUrl) {
-            URL.revokeObjectURL(outputPdfUrl);
-            outputPdfUrl = '';
         }
     };
 
@@ -424,57 +468,6 @@ include 'includes/header.php';
         context.drawImage(image, cropX, cropY, cropWidth, cropHeight, x, y, width, height);
     };
 
-    const createPdfFromJpeg = async jpegBlob => {
-        const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
-        const encoder = new TextEncoder();
-        const chunks = [];
-        let length = 0;
-        const append = value => {
-            const bytes = typeof value === 'string' ? encoder.encode(value) : value;
-            chunks.push(bytes);
-            length += bytes.length;
-        };
-        const offsets = [0];
-        const addObject = (number, parts) => {
-            offsets[number] = length;
-            append(number + ' 0 obj\n');
-            parts.forEach(append);
-            append('\nendobj\n');
-        };
-
-        append('%PDF-1.4\n%Photobooth\n');
-        addObject(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
-        addObject(2, ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
-        addObject(3, [
-            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 144 432] ',
-            '/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>'
-        ]);
-        addObject(4, [
-            '<< /Type /XObject /Subtype /Image /Width 1080 /Height 3240 ',
-            '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ',
-            '/Length ' + jpegBytes.length + ' >>\nstream\n',
-            jpegBytes,
-            '\nendstream'
-        ]);
-        const content = 'q\n144 0 0 432 0 0 cm\n/Im0 Do\nQ';
-        addObject(5, [
-            '<< /Length ' + content.length + ' >>\nstream\n',
-            content,
-            '\nendstream'
-        ]);
-
-        const xrefOffset = length;
-        append('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n');
-        for (let index = 1; index < offsets.length; index += 1) {
-            append(String(offsets[index]).padStart(10, '0') + ' 00000 n \n');
-        }
-        append(
-            'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\n' +
-            'startxref\n' + xrefOffset + '\n%%EOF\n'
-        );
-        return new Blob(chunks, { type: 'application/pdf' });
-    };
-
     const drawPhotobooth = async () => {
         const width = 1080;
         const height = 3240;
@@ -508,16 +501,13 @@ include 'includes/header.php';
             await drawPhotobooth();
             const blob = await new Promise(resolve => outputCanvas.toBlob(resolve, 'image/jpeg', 0.92));
             if (!blob) throw new Error('Could not create the photobooth image.');
-            const pdfBlob = await createPdfFromJpeg(blob);
             if (generation !== outputGeneration) return;
             if (outputImageUrl) URL.revokeObjectURL(outputImageUrl);
-            if (outputPdfUrl) URL.revokeObjectURL(outputPdfUrl);
             outputImageUrl = URL.createObjectURL(blob);
-            outputPdfUrl = URL.createObjectURL(pdfBlob);
             resultImage.src = outputImageUrl;
             downloadLink.href = outputImageUrl;
-            downloadPdfLink.href = outputPdfUrl;
             result.classList.remove('d-none');
+            checkinStageLayout.classList.add('has-result');
             checkinMessage.textContent = 'Đã tạo dải photobooth 4 ảnh. Ảnh được giữ trên thiết bị của bạn.';
         } catch (error) {
             if (generation !== outputGeneration) return;
@@ -739,8 +729,7 @@ include 'includes/header.php';
             if (url) URL.revokeObjectURL(url);
         });
         if (outputImageUrl) URL.revokeObjectURL(outputImageUrl);
-        if (outputPdfUrl) URL.revokeObjectURL(outputPdfUrl);
     });
 })();
 </script>
-<?php include 'includes/footer.php'; ?>
+<?php if (!$isPhotoBoothEmbedded) include 'includes/footer.php'; ?>

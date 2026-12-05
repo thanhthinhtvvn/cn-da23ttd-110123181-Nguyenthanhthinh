@@ -333,43 +333,58 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         }
         .admin-nav { background: var(--gold); }
         .admin-nav .nav-link, .admin-nav .navbar-brand { color: #fff; }
-        .admin-hero .carousel-bg { height: clamp(460px, 62vh, 680px); }
-        .admin-hero .carousel-bg img { width: 100%; height: 100%; object-fit: cover; }
+        .admin-hero .carousel-bg {
+            height: clamp(520px, 80vh, 760px);
+            height: clamp(520px, 80svh, 760px);
+        }
+        .admin-hero .carousel-bg img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 45%;
+        }
         .admin-hero .carousel-overlay {
             position: absolute;
             inset: 0;
-            background: linear-gradient(to bottom, rgba(0,0,0,0.05) 40%, rgba(0,0,0,0.65) 100%);
+            background:
+                linear-gradient(90deg, rgba(5, 8, 15, .12) 0%, rgba(5, 8, 15, .24) 39%, rgba(5, 8, 15, .82) 100%),
+                linear-gradient(180deg, rgba(3, 5, 10, .3) 0%, transparent 36%, rgba(3, 5, 10, .18) 100%);
         }
         .admin-hero .carousel-caption-custom {
             position: absolute;
-            z-index: 2;
-            top: 50%;
-            transform: translateY(-50%);
-            left: 0;
-            right: 0;
-            text-align: center;
-            color: white;
-            padding: 0 30px;
+            z-index: 5;
+            top: 59%;
+            right: clamp(3rem, 9vw, 9rem);
+            bottom: auto;
+            left: auto;
+            width: min(34rem, 52vw);
+            padding: 0;
+            color: #fff;
+            text-align: left;
+            transform: translateY(-35%);
         }
         .admin-hero .carousel-caption-custom h1 {
             font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-            max-width: 1050px;
-            margin: 0 auto 6px;
-            font-size: clamp(1.6rem, 3.2vw, 2.7rem);
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            text-shadow: 1px 2px 8px rgba(0,0,0,0.95);
-            line-height: 1.25;
-            color: #f5dfa0;
+            max-width: none;
+            margin: 0;
+            font-size: clamp(.98rem, 1.4vw, 1.4rem);
+            font-weight: 600;
+            letter-spacing: .025em;
+            text-shadow: 0 3px 22px rgba(0, 0, 0, .4);
+            line-height: 1.08;
+            color: #fff;
         }
         .admin-hero .carousel-caption-custom p {
             font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
             font-style: normal;
-            font-size: 0.92rem;
-            letter-spacing: 0.06em;
-            text-shadow: 1px 1px 4px rgba(0,0,0,0.9);
-            margin-bottom: 0;
-            color: #e8d08a;
+            margin: 0 0 .6rem;
+            color: #ffcf36;
+            font-size: .66rem;
+            font-weight: 700;
+            letter-spacing: .14em;
+            line-height: 1.5;
+            text-shadow: 0 1px 5px rgba(0, 0, 0, .45);
+            text-transform: uppercase;
         }
         .admin-hero { position: relative; }
         .admin-hero-indicators {
@@ -553,22 +568,6 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             color: #514735;
             box-shadow: 0 12px 28px rgba(60,43,10,.12);
         }
-        .intro-preview-eyebrow {
-            display: inline-block;
-            margin-bottom: .6rem;
-            color: #a07010;
-            font-size: .82rem;
-            font-weight: 700;
-            letter-spacing: .12em;
-            text-transform: uppercase;
-        }
-        .intro-preview-title {
-            margin-bottom: 1rem;
-            color: #c8961e;
-            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-            font-size: clamp(1.8rem, 4vw, 2.6rem);
-            font-weight: 700;
-        }
         .intro-preview-figure { margin: .65rem auto 0; text-align: center; }
         .intro-preview-image {
             display: block;
@@ -736,9 +735,36 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         .review-card { background: var(--card); color: #f8f5ed; border: 1px solid rgba(200,150,30,.25); }
         .btn-gold { background: var(--gold); border-color: var(--gold); color: #fff; }
         .btn-gold:hover { background: var(--gold-dark); border-color: var(--gold-dark); color: #fff; }
-        @media (max-width: 576px) {
-            .admin-hero .carousel-bg { height: 320px; }
-            .admin-hero .carousel-caption-custom h1 { font-size: 1.35rem; }
+        @media (max-width: 991.98px) {
+            .admin-hero .carousel-caption-custom {
+                right: 8%;
+                width: min(34rem, 84vw);
+            }
+        }
+        @media (max-width: 575.98px) {
+            .admin-hero .carousel-bg {
+                height: 80vh;
+                height: 80svh;
+                min-height: 500px;
+                max-height: 620px;
+            }
+            .admin-hero .carousel-caption-custom {
+                top: auto;
+                right: 4%;
+                bottom: 10%;
+                left: 4%;
+                width: auto;
+                transform: none;
+                text-align: center;
+            }
+            .admin-hero .carousel-caption-custom h1 {
+                font-size: clamp(.98rem, 3.6vw, 1.3rem);
+            }
+            .admin-hero .carousel-caption-custom p {
+                margin-bottom: .5rem;
+                font-size: .62rem;
+                letter-spacing: .11em;
+            }
             .admin-hero-indicators { gap: .7rem; }
             .admin-artifact-search .input-group { flex-basis: 100%; }
             .admin-artifact-search .form-select { width: 100%; }
@@ -830,6 +856,8 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             while ($slide = $slides->fetch_assoc()): 
                 $rawUrl = trim($slide['url']);
                 $filename = basename($rawUrl);
+                $slideTitle = trim((string) ($slide['content'] ?? ''));
+                $slideEyebrow = trim((string) ($museumIntro['intro_eyebrow'] ?? ''));
                 $slideImage = '../images/' . $filename;
                 if ($rawUrl !== '' && filter_var($rawUrl, FILTER_VALIDATE_URL)) {
                     $slideImage = $rawUrl;
@@ -847,14 +875,14 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                 <div class="carousel-bg position-relative">
                     <?php if ($slideImage): ?><img class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" src="<?= htmlspecialchars($slideImage, ENT_QUOTES, 'UTF-8') ?>" alt=""><?php else: ?><div class="position-absolute top-0 start-0 w-100 h-100" style="background:linear-gradient(135deg,#6b5215,#c8961e)"></div><?php endif; ?>
                     <div class="carousel-overlay"></div>
+                    <?php if ($slideTitle !== ''): ?>
                     <div class="carousel-caption-custom">
-                                <h1 class="fw-bold text-white mb-2 shadow-sm" data-machine-translate>
-    					<?= htmlspecialchars($slide['content'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-						</h1>
-                        <?php if ($slideIndex === 0): ?>
-                      
+                        <?php if ($slideEyebrow !== ''): ?>
+                            <p data-machine-translate><?= htmlspecialchars($slideEyebrow, ENT_QUOTES, 'UTF-8') ?></p>
                         <?php endif; ?>
+                        <h1 data-machine-translate><?= htmlspecialchars($slideTitle, ENT_QUOTES, 'UTF-8') ?></h1>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php $slideIndex++; endwhile; ?>
@@ -1025,7 +1053,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             <div class="col-12">
                 <details id="buildingConditionPanel" class="dashboard-disclosure">
                     <summary class="dashboard-disclosure-summary">
-                        <h2 class="h5 fw-bold dashboard-disclosure-summary-title">
+                        <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
                             <i class="fas fa-building-circle-exclamation text-warning me-2" aria-hidden="true"></i>
                             <span data-machine-translate>Tình trạng công trình bảo tàng</span>
                         </h2>
@@ -1115,11 +1143,6 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                         </a>
                     </div>
                     <div class="intro-preview-surface">
-                        <div class="text-center mb-2">
-                            <div class="intro-preview-eyebrow" data-machine-translate><?= htmlspecialchars($museumIntro['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?></div>
-                            <h3 class="intro-preview-title" data-machine-translate><?= htmlspecialchars($museumIntro['intro_title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                        </div>
-
                         <figure class="intro-preview-figure">
                             <?php $introImage = admin_image_src($museumIntro['intro_image'], 'museum-intro'); ?>
                             <?php if ($introImage): ?>

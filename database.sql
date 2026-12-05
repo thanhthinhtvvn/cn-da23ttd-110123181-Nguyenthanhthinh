@@ -273,8 +273,6 @@ INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (4,'hero_slides',''
 INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (5,'hero_slides','','images/c7751e14d6d8a20a9abf328dc3ca1b84.jpg');
 INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (6,'event_video','','uploads/videos/69fcbb0b8c1c07432cd60479882bde91.mp4');
 INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (7,'event_video','','uploads/videos/4e946ac4ce62b25f5b4980e4d7cd5275.mp4');
-INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (8,'event_slides','','uploads/slides/ba6704b8303dc665104428d97811f5ee.jpg');
-INSERT INTO `media` (`id`, `table`, `content`, `url`) VALUES (9,'event_slides','','uploads/slides/fd7cec3ed71402a20e2f8a4c057f2cf5.jpg');
 INSERT INTO `site_settings` (`setting_key`, `setting_value`) VALUES ('address','Nguyễn Du, khóm 3, phường Nguyệt Hóa, tỉnh Vĩnh Long');
 INSERT INTO `site_settings` (`setting_key`, `setting_value`) VALUES ('building_condition_image','');
 INSERT INTO `site_settings` (`setting_key`, `setting_value`) VALUES ('building_condition_note','');

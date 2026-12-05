@@ -306,39 +306,125 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 ?>
 
 <style>
-    /* Giữ banner lớn như ảnh mẫu nhưng co giãn theo chiều cao màn hình. */
-    #heroCarousel .carousel-item {
-        height: clamp(520px, 70vh, 760px);
-        background-color: #1a1612;
-    }
-    #heroCarousel .carousel-bg {
+    .museum-homepage .navbar-custom {
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 1030;
         width: 100%;
-        height: 100%;
-        background-size: cover;
-        background-position: center center;
-        background-repeat: no-repeat;
-        position: relative;
+        border-bottom: 1px solid rgba(255, 255, 255, .16);
+        background: linear-gradient(180deg, rgba(5, 9, 20, .78), rgba(5, 9, 20, .08));
+    }
+    .museum-homepage .navbar-custom .navbar-brand,
+    .museum-homepage .navbar-custom .nav-link {
+        color: #fff !important;
+        text-shadow: 0 1px 5px rgba(0, 0, 0, .45);
+    }
+    .museum-homepage .navbar-custom .navbar-brand {
+        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+        font-size: .95rem;
+        font-weight: 700 !important;
+        letter-spacing: .01em;
+        white-space: nowrap;
+    }
+    .museum-homepage .navbar-custom .navbar-brand span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .museum-homepage .navbar-custom .nav-link.is-active::after {
+        transform: scaleX(1);
+    }
+    .museum-homepage .navbar-custom .nav-link:hover:not(.is-active),
+    .museum-homepage .navbar-custom .nav-link:focus-visible:not(.is-active) {
+        color: #ffcf36 !important;
+    }
+    .museum-homepage .navbar-custom .nav-link::after {
+        background: #ffcf36;
+    }
+    .museum-homepage .navbar-custom .language-picker {
+        border-color: rgba(255, 255, 255, .58);
+        background: rgba(10, 14, 24, .28);
+        color: #fff;
+    }
+    .museum-homepage .navbar-custom .language-picker .form-select {
+        color: #fff;
+    }
+    .museum-homepage .navbar-custom .navbar-toggler {
+        border-color: rgba(255, 255, 255, .55);
+    }
+    .museum-homepage .navbar-custom .navbar-toggler-icon {
+        filter: brightness(0) invert(1);
+    }
+
+    #heroCarousel .carousel-item {
+        height: 80vh;
+        height: 80svh;
+        min-height: 520px;
+        max-height: 760px;
+        background-color: #1a1612;
     }
     #heroCarousel .carousel-overlay {
         position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0, 0, 0, 0.45);
+        inset: 0;
+        background:
+            linear-gradient(90deg, rgba(5, 8, 15, .12) 0%, rgba(5, 8, 15, .24) 39%, rgba(5, 8, 15, .82) 100%),
+            linear-gradient(180deg, rgba(3, 5, 10, .3) 0%, transparent 36%, rgba(3, 5, 10, .18) 100%);
+        pointer-events: none;
     }
-    .carousel-caption-custom {
+    #heroCarousel .carousel-banner-image {
         position: absolute;
-        bottom: 25%;
-        left: 10%;
-        right: 10%;
-        text-align: center;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 45%;
+    }
+    #heroCarousel .carousel-caption-custom {
+        position: absolute;
+        top: 59%;
+        right: clamp(3rem, 9vw, 9rem);
+        bottom: auto;
+        left: auto;
+        width: min(46rem, 52vw);
+        padding: 0;
+        color: #fff;
+        text-align: left;
+        transform: translateY(-35%);
         z-index: 5;
+    }
+    #heroCarousel .hero-kicker {
+        margin-bottom: .6rem;
+        color: #ffcf36;
+        font-size: .66rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        line-height: 1.5;
+        text-transform: uppercase;
+    }
+    #heroCarousel .hero-title {
+        max-width: none;
+        margin-bottom: 0;
+        color: #fff;
+        font-size: clamp(.98rem, 1.4vw, 1.4rem);
+        font-weight: 600;
+        letter-spacing: .025em;
+        line-height: 1.08;
+        text-shadow: 0 3px 22px rgba(0, 0, 0, .4);
     }
     .homepage-highlight-heading {
         color: #8a620d !important;
         font-weight: 800 !important;
     }
-    #heroCarousel .carousel-banner-image {
-        object-fit: cover;
-        object-position: center center;
+    #heroCarousel .carousel-control-prev,
+    #heroCarousel .carousel-control-next {
+        width: 7%;
+        opacity: .8;
+    }
+    #heroCarousel .carousel-control-prev:hover,
+    #heroCarousel .carousel-control-next:hover {
+        opacity: 1;
     }
     #heroCarousel .hero-timeline-indicators {
         right: 0;
@@ -397,17 +483,56 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         outline: 2px solid #fff;
         outline-offset: 2px;
     }
+    @media (max-width: 1199.98px) {
+        .museum-homepage .navbar-custom .navbar-collapse {
+            border: 1px solid rgba(255, 255, 255, .16);
+            background: rgba(7, 11, 22, .96);
+            backdrop-filter: blur(12px);
+        }
+        .museum-homepage .navbar-custom .nav-link {
+            color: #fff !important;
+        }
+        .museum-homepage .navbar-custom .nav-link.is-active::after {
+            display: block;
+        }
+    }
     @media (max-width: 991.98px) {
         #heroCarousel .carousel-item {
-            height: clamp(420px, 62vh, 620px);
+            min-height: 560px;
+        }
+        #heroCarousel .carousel-caption-custom {
+            right: 8%;
+            width: min(50rem, 84vw);
         }
     }
     @media (max-width: 575.98px) {
         #heroCarousel .carousel-item {
-            height: clamp(320px, 55vh, 440px);
+            min-height: 500px;
         }
-        #heroCarousel .carousel-caption-custom h1 {
-            font-size: 0.95rem !important;
+        #heroCarousel .carousel-overlay {
+            background:
+                linear-gradient(180deg, rgba(5, 8, 15, .26) 0%, rgba(5, 8, 15, .1) 28%, rgba(5, 8, 15, .84) 100%);
+        }
+        #heroCarousel .carousel-banner-image {
+            object-position: 42% center;
+        }
+        #heroCarousel .carousel-caption-custom {
+            top: auto;
+            right: 4%;
+            bottom: 10%;
+            left: 4%;
+            width: auto;
+            transform: none;
+            text-align: center;
+        }
+        #heroCarousel .hero-kicker {
+            margin-bottom: .5rem;
+            font-size: .62rem;
+            letter-spacing: .11em;
+        }
+        #heroCarousel .hero-title {
+            margin-bottom: 0;
+            font-size: clamp(.98rem, 3.6vw, 1.3rem);
         }
         #heroCarousel .hero-timeline-indicators {
             bottom: .6rem;
@@ -433,6 +558,8 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         <?php foreach ($slides_arr as $i => $slide): 
             $rawUrl = trim($slide['url']);
             $filename = basename($rawUrl);
+            $slideTitle = trim((string) ($slide['content'] ?? ''));
+            $slideEyebrow = trim((string) $museumIntroSettings['intro_eyebrow']);
             $imgUrl = 'images/' . $filename;
             if ($rawUrl !== '' && filter_var($rawUrl, FILTER_VALIDATE_URL)) {
                 $imgUrl = $rawUrl;
@@ -446,17 +573,22 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                 }
             }
         ?>
-        <div class="carousel-item <?= $i === 0 ? 'active' : '' ?>" style="position: relative; background: #111;">
-            <img src="<?= htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8') ?>" class="carousel-banner-image d-block w-100 h-100" alt="Banner slide">
-            <div class="carousel-overlay" style="position: absolute; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.45);"></div>
-            <div class="carousel-caption-custom" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 90%; z-index: 5;">
-                <h1 class="fw-bold text-white mb-2 shadow-sm" data-machine-translate style="font-size: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
-    			<?= htmlspecialchars($slide['content'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-				</h1>
-                <?php if ($i === 0): ?>
-     
+        <div class="carousel-item <?= $i === 0 ? 'active' : '' ?>">
+            <img src="<?= htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8') ?>"
+                 class="carousel-banner-image" alt="" aria-hidden="true">
+            <div class="carousel-overlay" aria-hidden="true"></div>
+            <?php if ($slideTitle !== ''): ?>
+            <div class="carousel-caption-custom">
+                <?php if ($slideEyebrow !== ''): ?>
+                    <p class="hero-kicker" data-machine-translate>
+                        <?= htmlspecialchars($slideEyebrow, ENT_QUOTES, 'UTF-8') ?>
+                    </p>
                 <?php endif; ?>
+                <h1 class="hero-title" data-machine-translate>
+                    <?= htmlspecialchars($slideTitle, ENT_QUOTES, 'UTF-8') ?>
+                </h1>
             </div>
+            <?php endif; ?>
         </div>
         <?php endforeach; ?>
     </div>
@@ -474,25 +606,22 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 <?php endif; ?>
 
 <div class="homepage-heritage-background">
-<section class="museum-intro py-5">
+<section class="museum-intro py-5" id="museum-intro">
     <div class="container">
         <div class="museum-intro-content mx-auto">
-            <header class="museum-intro-heading text-center mb-4">
-                <span class="museum-intro-eyebrow text-muted fw-bold" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_eyebrow'], ENT_QUOTES, 'UTF-8') ?></span>
-                <div class="d-flex flex-wrap justify-content-center align-items-center mt-2">
-                    <h2 class="museum-intro-title fw-bold mb-0" data-machine-translate><?= htmlspecialchars($museumIntroSettings['intro_title'], ENT_QUOTES, 'UTF-8') ?></h2>
-                    <button type="button" class="btn btn-outline-warning rounded-circle museum-narration-button" id="museumNarrationButton"
-                            data-mode="<?= htmlspecialchars($narrationMode, ENT_QUOTES, 'UTF-8') ?>"
-                            data-audio-vi="<?= htmlspecialchars($narrationAudio['vi'], ENT_QUOTES, 'UTF-8') ?>"
-                            data-audio-en="<?= htmlspecialchars($narrationAudio['en'], ENT_QUOTES, 'UTF-8') ?>"
-                            data-audio-km="<?= htmlspecialchars($narrationAudio['km'], ENT_QUOTES, 'UTF-8') ?>"
-                            aria-label="Nghe thuyết minh" title="Nghe thuyết minh">
-                        <i class="fas fa-volume-high" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </header>
+            <div id="museumNarrationControls" class="museum-narration-controls d-none">
+                <button type="button" class="btn btn-outline-warning rounded-circle museum-narration-button" id="museumNarrationButton"
+                        data-mode="<?= htmlspecialchars($narrationMode, ENT_QUOTES, 'UTF-8') ?>"
+                        data-audio-vi="<?= htmlspecialchars($narrationAudio['vi'], ENT_QUOTES, 'UTF-8') ?>"
+                        data-audio-en="<?= htmlspecialchars($narrationAudio['en'], ENT_QUOTES, 'UTF-8') ?>"
+                        data-audio-km="<?= htmlspecialchars($narrationAudio['km'], ENT_QUOTES, 'UTF-8') ?>"
+                        aria-label="Nghe thuyết minh" title="Nghe thuyết minh">
+                    <i class="fas fa-volume-high" aria-hidden="true"></i>
+                </button>
+                <div id="museumNarrationStatus" class="museum-narration-status small text-muted"
+                     role="status" aria-live="polite"></div>
+            </div>
             <audio id="museumNarrationAudio" preload="none"></audio>
-            <div id="museumNarrationStatus" class="small text-muted text-center" role="status" aria-live="polite"></div>
 
             <div class="museum-intro-gallery">
                 <div class="museum-intro-gallery-item">
@@ -628,6 +757,12 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 </div>
 <script>
 (() => {
+    const narrationControls = document.getElementById('museumNarrationControls');
+    const languagePicker = document.querySelector('.museum-homepage .navbar-custom .language-picker');
+    if (narrationControls && languagePicker) {
+        languagePicker.parentNode.insertBefore(narrationControls, languagePicker);
+        narrationControls.classList.remove('d-none');
+    }
     const button = document.getElementById('museumNarrationButton');
     const audio = document.getElementById('museumNarrationAudio');
     const status = document.getElementById('museumNarrationStatus');
@@ -1249,29 +1384,111 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             min-height: 128px;
         }
     }
+    .featured-event-dialog {
+        width: calc(100vw - 2rem);
+        max-width: 1180px;
+        margin: .75rem auto;
+    }
     .featured-event-modal-content {
+        position: relative;
+        max-height: calc(100vh - 1.5rem);
+        overflow: hidden;
+        border: 0;
+        border-radius: 1rem;
+        background: #fff;
+        color: #302817;
         transform-origin: center top;
     }
-    .featured-event-modal-content .modal-header .btn-close {
-        min-width: 44px;
-        min-height: 44px;
-        background-size: 1.15rem;
+    .featured-event-modal-content .modal-body {
+        max-height: calc(100vh - 1.5rem);
+        overflow: auto;
     }
-    .featured-event-modal-content .modal-footer [data-bs-dismiss="modal"] {
-        min-width: 76px;
-        min-height: 44px;
+    .featured-event-modal-close {
+        position: absolute;
+        z-index: 5;
+        top: .8rem;
+        right: .8rem;
+        padding: .8rem;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, .92);
+        opacity: .9;
+    }
+    .featured-event-detail-layout {
+        display: grid;
+        grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+        align-items: stretch;
+        min-height: min(76vh, 700px);
+    }
+    .featured-event-detail-copy {
+        align-self: center;
+        padding: clamp(1.5rem, 4vw, 3rem);
+    }
+    .featured-event-modal-title {
+        margin: 0;
+        color: #302817;
+        font-size: clamp(1.8rem, 3vw, 2.8rem);
+        font-weight: 850;
+        line-height: 1.15;
+    }
+    .featured-event-detail-accent {
+        width: 3.5rem;
+        height: 3px;
+        margin: 1.25rem 0 1.75rem;
+        border-radius: 3px;
+        background: #c8961e;
+    }
+    .featured-event-detail-visual {
+        display: grid;
+        min-height: min(76vh, 700px);
+        place-items: center;
+        padding: 1.25rem;
+        background: #f7f1df;
+    }
+    .featured-event-modal-image {
+        display: block;
+        width: 100%;
+        max-height: min(72vh, 660px);
+        object-fit: contain;
+        border-radius: .6rem;
+        transform-style: preserve-3d;
+        backface-visibility: hidden;
+    }
+    .featured-event-image-fallback {
+        color: rgba(160, 112, 16, .45);
+        font-size: 4rem;
+    }
+    @media (max-width: 767.98px) {
+        .featured-event-dialog {
+            width: calc(100vw - 1rem);
+            margin: .5rem auto;
+        }
+        .featured-event-detail-layout {
+            grid-template-columns: 1fr;
+        }
+        .featured-event-detail-copy {
+            padding: 3.5rem 1.25rem 1.5rem;
+        }
+        .featured-event-detail-visual {
+            min-height: min(45vh, 360px);
+        }
+        .featured-event-modal-image {
+            max-height: 45vh;
+        }
     }
     .modal.show .featured-event-modal-content {
         animation: featured-event-open .48s cubic-bezier(.2,.8,.2,1) both;
-    }
-    .featured-event-modal-image {
-        transform-style: preserve-3d;
-        backface-visibility: hidden;
     }
     .modal.show .featured-event-modal-image {
         animation: featured-event-image-flip .72s cubic-bezier(.2,.8,.2,1) .06s both;
     }
     .featured-event-description {
+        padding: 1.25rem 1.4rem;
+        border: 1px solid rgba(160, 112, 16, .18);
+        border-left: 3px solid #c8961e;
+        border-radius: .65rem;
+        background: #fbf8f2;
+        color: #514a3e;
+        line-height: 1.85;
         opacity: 0;
         transform: translateY(14px);
     }
@@ -1356,31 +1573,59 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         background: rgba(255, 255, 255, .9);
         text-align: center;
     }
-    .museum-intro-eyebrow {
-        display: inline-block;
-        margin-bottom: .6rem;
-        color: #a07010;
-        font-size: .82rem;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-    }
-    .museum-intro-title {
-        margin-bottom: 1rem;
-        color: #C8961E;
-        font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
-        font-size: clamp(1.8rem, 4vw, 2.6rem);
-        font-weight: 700;
+    .museum-narration-controls {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        margin-left: .5rem;
     }
     .museum-narration-button {
         width: 38px;
         height: 38px;
-        margin-left: .75rem;
+        margin: 0;
         padding: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
+    }
+    .museum-narration-status {
+        max-width: 12rem;
+        margin: 0;
+        font-size: .72rem;
+        line-height: 1.2;
+    }
+    .museum-homepage .navbar-custom .museum-narration-status {
+        color: rgba(255, 255, 255, .82) !important;
+    }
+    @media (max-width: 1199.98px) {
+        .museum-homepage .navbar-custom .museum-narration-controls {
+            order: 1;
+            margin-left: .25rem;
+        }
+    }
+    @media (max-width: 575.98px) {
+        .museum-homepage .navbar-custom > .container {
+            gap: .35rem;
+        }
+        .museum-homepage .navbar-custom .navbar-brand {
+            max-width: 38%;
+        }
+        .museum-homepage .navbar-custom .museum-narration-controls {
+            gap: 0;
+            margin-left: 0;
+        }
+        .museum-homepage .navbar-custom .museum-narration-button {
+            width: 32px;
+            height: 32px;
+        }
+        .museum-homepage .navbar-custom .language-picker .form-select {
+            width: 80px;
+            min-width: 80px;
+        }
+        .museum-homepage .navbar-custom .museum-narration-status {
+            max-width: 5rem;
+        }
     }
     .museum-tour-map-frame {
         position: absolute;
@@ -1751,30 +1996,33 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                 </div>
                 <div class="modal fade" id="homeEventModal<?= (int) $event['id'] ?>" tabindex="-1"
                      aria-labelledby="homeEventModalTitle<?= (int) $event['id'] ?>" aria-hidden="true">
-                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable featured-event-dialog">
-                        <div class="modal-content featured-event-modal-content" style="background:#171613;color:#f8f5ed;border:1px solid rgba(200,150,30,.45);border-radius:14px;overflow:hidden;">
-                            <div class="modal-header text-white justify-content-center position-relative" style="background:#C8961E;">
-                                <h5 class="modal-title fw-bold text-center" id="homeEventModalTitle<?= (int) $event['id'] ?>" data-machine-translate>
-                                    <?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>
-                                </h5>
-                                <button type="button" class="btn-close btn-close-white position-absolute end-0 me-3" data-bs-dismiss="modal" aria-label="Đóng"></button>
-                            </div>
-                            <div class="modal-body p-4">
+                    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable featured-event-dialog">
+                        <div class="modal-content featured-event-modal-content">
+                            <button type="button" class="btn-close featured-event-modal-close"
+                                    data-bs-dismiss="modal" aria-label="Đóng"
+                                    data-machine-translate-attribute="aria-label"></button>
+                            <div class="modal-body p-0">
+                                <div class="featured-event-detail-layout">
+                                    <section class="featured-event-detail-copy">
+                                        <h2 class="featured-event-modal-title" id="homeEventModalTitle<?= (int) $event['id'] ?>" data-machine-translate>
+                                            <?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>
+                                        </h2>
+                                        <div class="featured-event-detail-accent" aria-hidden="true"></div>
+                                        <div class="featured-event-description">
+                                            <span data-machine-translate style="white-space:pre-line;"><?= htmlspecialchars(trim($event['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                        </div>
+                                    </section>
+                                    <div class="featured-event-detail-visual">
                                 <?php if ($event_image !== null): ?>
-                                    <div class="text-center mb-4">
                                         <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>"
                                              alt="<?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>"
                                              data-machine-translate-attribute="alt"
-                                             class="featured-event-modal-image"
-                                             style="max-width:100%;max-height:380px;object-fit:contain;border-radius:12px;">
-                                    </div>
+                                             class="featured-event-modal-image">
+                                <?php else: ?>
+                                        <i class="fas fa-calendar-star featured-event-image-fallback" aria-hidden="true"></i>
                                 <?php endif; ?>
-                                <div class="featured-event-description" style="padding:1.25rem 1.5rem;border:1px solid rgba(200,150,30,.2);border-left:3px solid #C8961E;border-radius:8px;background:rgba(255,255,255,.035);color:#e5e1d8;line-height:1.9;">
-                                    <span data-machine-translate style="white-space:pre-line;"><?= htmlspecialchars(trim($event['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="modal-footer border-0">
-                                <button type="button" class="btn btn-sm text-white" style="background:#C8961E;" data-bs-dismiss="modal">Đóng</button>
                             </div>
                         </div>
                     </div>
@@ -2086,6 +2334,13 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         }
     }
 </style>
+
+<?php
+if (!defined('MUSEUM_PHOTOBOOTH_EMBEDDED')) {
+    define('MUSEUM_PHOTOBOOTH_EMBEDDED', true);
+}
+include 'scan_artifact.php';
+?>
 
 <script>
 document.querySelectorAll('.featured-event-dialog').forEach(dialogElement => {
