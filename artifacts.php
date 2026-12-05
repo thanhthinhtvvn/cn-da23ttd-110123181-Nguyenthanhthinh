@@ -59,6 +59,8 @@ while ($artifact = $artifacts->fetch_assoc()) {
 
 <div class="container my-5">
     <form method="GET" class="artifact-search-form" role="search">
+    <input type="hidden" name="category" value="<?= $filter_cat ?>">
+    <input type="hidden" name="sort" value="<?= htmlspecialchars($sort, ENT_QUOTES, 'UTF-8') ?>">
     <section class="artifact-search-panel">
         <div class="artifact-search-heading">
             <p data-machine-translate>Bộ sưu tập bảo tàng</p>
@@ -82,10 +84,41 @@ while ($artifact = $artifacts->fetch_assoc()) {
     </section>
     </form>
 
-    <p class="text-muted mb-3">
-        <i class="fas fa-cubes me-1 text-warning"></i>
-        <strong><?= count($artifactItems) ?></strong> <span data-machine-translate>hiện vật</span>
-    </p>
+    <div class="artifact-results-toolbar">
+        <p class="text-muted artifact-results-count">
+            <i class="fas fa-cubes me-1 text-warning"></i>
+            <strong><?= count($artifactItems) ?></strong> <span data-machine-translate>hiện vật</span>
+        </p>
+        <form id="artifactFilterForm" method="get" class="artifact-filter-form">
+            <?php if ($search !== ''): ?>
+                <input type="hidden" name="search" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
+            <div>
+                <label class="visually-hidden" for="artifactCategoryFilter" data-machine-translate>Lọc theo danh mục</label>
+                <select id="artifactCategoryFilter" name="category" class="form-select"
+                        aria-label="Lọc theo danh mục" data-machine-translate-attribute="aria-label">
+                    <option value="0" data-machine-translate <?= $filter_cat === 0 ? 'selected' : '' ?>>Tất cả danh mục</option>
+                    <?php if ($categories !== null): ?>
+                        <?php while ($category = $categories->fetch_assoc()): ?>
+                            <option value="<?= (int) $category['id'] ?>" <?= $filter_cat === (int) $category['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string) $category['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endwhile; ?>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <div>
+                <label class="visually-hidden" for="artifactSortFilter" data-machine-translate>Sắp xếp hiện vật</label>
+                <select id="artifactSortFilter" name="sort" class="form-select"
+                        aria-label="Sắp xếp hiện vật" data-machine-translate-attribute="aria-label">
+                    <option value="newest" data-machine-translate <?= $sort === 'newest' ? 'selected' : '' ?>>Mới nhất</option>
+                    <option value="az" data-machine-translate <?= $sort === 'az' ? 'selected' : '' ?>>A đến Z</option>
+                    <option value="za" data-machine-translate <?= $sort === 'za' ? 'selected' : '' ?>>Z đến A</option>
+                </select>
+            </div>
+            <noscript><button type="submit" class="btn btn-outline-warning" data-machine-translate>Áp dụng</button></noscript>
+        </form>
+    </div>
 
     <!-- Danh sách hiện vật -->
     <?php if (count($artifactItems) > 0): ?>
@@ -177,6 +210,28 @@ while ($artifact = $artifacts->fetch_assoc()) {
         line-height: 1.02;
     }
     .artifact-search-form { display: flex; min-width: 0; flex-direction: column; gap: .75rem; }
+    .artifact-results-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem 1rem;
+        margin-bottom: 1rem;
+    }
+    .artifact-results-count { margin: 0; white-space: nowrap; }
+    .artifact-filter-form {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: .6rem;
+        margin: 0;
+    }
+    .artifact-filter-form .form-select {
+        min-width: 170px;
+        border-color: rgba(160, 112, 16, .32);
+        border-radius: 999px;
+        color: #302817;
+        font-weight: 600;
+    }
     .artifact-search-main {
         display: flex;
         align-items: center;
@@ -381,6 +436,13 @@ while ($artifact = $artifacts->fetch_assoc()) {
             padding: 1rem 0 1.25rem;
         }
         .artifact-search-heading h1 { font-size: clamp(2rem, 10vw, 2.8rem); }
+        .artifact-results-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+        }
+        .artifact-filter-form { justify-content: stretch; }
+        .artifact-filter-form > div { min-width: 0; flex: 1 1 0; }
+        .artifact-filter-form .form-select { width: 100%; min-width: 0; }
         .artifact-page-mosaic {
             min-height: 380px;
             gap: .55rem;
@@ -419,6 +481,19 @@ while ($artifact = $artifacts->fetch_assoc()) {
 
 <script>
 (() => {
+    const filterForm = document.getElementById('artifactFilterForm');
+    if (filterForm) {
+        filterForm.querySelectorAll('select').forEach((select) => {
+            select.addEventListener('change', () => {
+                if (typeof filterForm.requestSubmit === 'function') {
+                    filterForm.requestSubmit();
+                } else {
+                    filterForm.submit();
+                }
+            });
+        });
+    }
+
     const searchControl = document.querySelector('.artifact-search-control');
     const form = searchControl ? searchControl.closest('form') : null;
     const input = document.getElementById('artifactSearchInput');
