@@ -703,7 +703,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                                             title="Tham quan ảo 360 độ xung quanh Bảo tàng Văn hóa Dân tộc Khmer"
                                             allowfullscreen
                                             allow="accelerometer; gyroscope; xr-spatial-tracking"
-                                            loading="lazy"
+                                            loading="eager"
                                             referrerpolicy="strict-origin-when-cross-origin">
                                         </iframe>
                                         <a href="https://maps.app.goo.gl/WqVGrAo7fPkNi5PY6"
@@ -1751,6 +1751,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-spaces-frame {
         grid-area: image;
         position: relative;
+        width: 100%;
         max-width: 1400px;
         margin: 0 auto;
         overflow: hidden;
@@ -1760,6 +1761,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         box-shadow: 0 1rem 2.5rem rgba(67, 45, 8, .2);
     }
     .museum-spaces-carousel {
+        width: 100%;
         margin: 0;
     }
     .museum-spaces-carousel .carousel-inner {
@@ -1878,6 +1880,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         color: rgba(255, 255, 255, .68);
     }
     .museum-intro-gallery-item {
+        width: 100%;
         min-width: 0;
     }
     .museum-intro-photo {
@@ -1984,8 +1987,11 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         inset: 0;
     }
     .museum-history-photo.museum-tour-card {
+        display: block;
         position: relative;
+        width: 100%;
         height: auto;
+        min-height: 280px;
         aspect-ratio: 16 / 9;
     }
     .museum-tour-visual {
@@ -2118,7 +2124,8 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 575.98px) {
         .museum-intro-photo,
-        .museum-tour-card {
+        .museum-history-photo.museum-tour-card {
+            min-height: 240px;
             aspect-ratio: 4 / 3;
         }
         .museum-intro-photo img {
