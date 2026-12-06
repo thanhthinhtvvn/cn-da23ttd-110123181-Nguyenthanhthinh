@@ -276,6 +276,38 @@ if (preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|p
 } elseif (is_file(__DIR__ . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR . 'slide1.jpg')) {
     $museumIntroImageSrc = 'images/slide1.jpg';
 }
+$museumSpaceImages = [];
+if ($museumIntroImageSrc !== '') {
+    $introImageCaption = trim((string) $museumIntroSettings['intro_image_caption']);
+    $museumSpaceImages[] = [
+        'src' => $museumIntroImageSrc,
+        'caption' => $introImageCaption !== '' ? $introImageCaption : 'Không gian tại bảo tàng',
+    ];
+}
+$museumSpaceImagesError = '';
+if ($mediaTable && $mediaTable->num_rows > 0) {
+    $spaceImagesResult = $conn->query(
+        "SELECT content, url FROM media WHERE `table` = 'museum_spaces' ORDER BY id ASC"
+    );
+    if (!$spaceImagesResult) {
+        error_log('Homepage museum space image query failed: ' . $conn->error);
+        $museumSpaceImagesError = 'Không thể tải ảnh không gian bảo tàng lúc này.';
+    } else {
+        while ($spaceImage = $spaceImagesResult->fetch_assoc()) {
+            $spaceImagePath = str_replace('\\', '/', trim((string) ($spaceImage['url'] ?? '')));
+            if (!preg_match('#^uploads/museum-spaces/[a-f0-9]{32}\.(?:jpg|png|gif|webp)$#i', $spaceImagePath)
+                || !is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $spaceImagePath))) {
+                continue;
+            }
+            $spaceImageCaption = trim((string) ($spaceImage['content'] ?? ''));
+            $museumSpaceImages[] = [
+                'src' => $spaceImagePath,
+                'caption' => $spaceImageCaption !== '' ? $spaceImageCaption : 'Không gian tại bảo tàng',
+            ];
+        }
+    }
+}
+$museumSpacePhotoCount = max(1, count($museumSpaceImages));
 $storedHistoryImage = str_replace('\\', '/', trim((string) $museumIntroSettings['history_image']));
 $museumHistoryImageSrc = '';
 if (preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|gif|webp)$#i', $storedHistoryImage)
@@ -329,6 +361,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         white-space: nowrap;
     }
     .museum-homepage .navbar-custom .navbar-brand span {
+        display: block;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -359,10 +392,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
 
     #heroCarousel .carousel-item {
-        height: 80vh;
-        height: 80svh;
-        min-height: 520px;
-        max-height: 760px;
+        height: 56vh;
+        height: 56svh;
+        min-height: 420px;
+        max-height: 620px;
         background-color: #1a1612;
     }
     #heroCarousel .carousel-overlay {
@@ -509,7 +542,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 991.98px) {
         #heroCarousel .carousel-item {
-            min-height: 560px;
+            height: 52vh;
+            height: 52svh;
+            min-height: 360px;
+            max-height: 500px;
         }
         #heroCarousel .carousel-caption-custom {
             right: 8%;
@@ -518,7 +554,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 575.98px) {
         #heroCarousel .carousel-item {
-            min-height: 500px;
+            height: 48vh;
+            height: 48svh;
+            min-height: 300px;
+            max-height: 380px;
         }
         #heroCarousel .carousel-overlay {
             background:
@@ -632,71 +671,131 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                 <div id="museumNarrationStatus" class="museum-narration-status small text-muted"
                      role="status" aria-live="polite"></div>
             </div>
-            <div class="museum-intro-gallery">
-                <div class="museum-intro-gallery-item">
-                    <?php if ($museumIntroImageSrc !== ''): ?>
-                        <figure class="museum-intro-photo mb-0">
-                            <img src="<?= htmlspecialchars($museumIntroImageSrc, ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($museumIntroSettings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>"
-                                 data-machine-translate-attribute="alt">
-                            <figcaption class="museum-intro-caption text-muted small" data-machine-translate>
-                                <?= htmlspecialchars($museumIntroSettings['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>
-                            </figcaption>
-                        </figure>
+            <?php if ($museumSpaceImagesError !== ''): ?>
+                <p class="text-danger text-center" role="status">
+                    <?= htmlspecialchars($museumSpaceImagesError, ENT_QUOTES, 'UTF-8') ?>
+                </p>
+            <?php endif; ?>
+            <div class="museum-spaces-layout">
+            <div class="museum-spaces-heading">
+                <h2 data-machine-translate>Không gian bảo tàng</h2>
+            </div>
+            <div class="museum-spaces-frame">
+            <div id="museumSpacesCarousel" class="carousel slide museum-spaces-carousel"
+                 data-bs-touch="true" data-bs-interval="false"
+                 role="region" aria-label="Không gian bảo tàng"
+                 data-machine-translate-attribute="aria-label">
+                <div class="carousel-inner">
+                    <?php if ($museumSpaceImages !== []): ?>
+                        <?php foreach ($museumSpaceImages as $spaceImageIndex => $spaceImage): ?>
+                            <div class="carousel-item <?= $spaceImageIndex === 0 ? 'active' : '' ?>"
+                                 role="group" aria-roledescription="slide"
+                                 aria-label="Ảnh không gian <?= $spaceImageIndex + 1 ?>">
+                                <div class="museum-intro-gallery-item">
+                                <figure class="museum-intro-photo mb-0">
+                                    <img src="<?= htmlspecialchars($spaceImage['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                         alt="<?= htmlspecialchars($spaceImage['caption'], ENT_QUOTES, 'UTF-8') ?>"
+                                         data-machine-translate-attribute="alt">
+                                </figure>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
                     <?php else: ?>
-                        <div class="museum-intro-photo-placeholder" role="img" aria-label="Ảnh giới thiệu bảo tàng chưa được tải lên">
-                            <i class="fas fa-image" aria-hidden="true"></i>
-                            <span data-machine-translate>Ảnh giới thiệu bảo tàng chưa được tải lên</span>
+                        <div class="carousel-item active" role="group" aria-roledescription="slide"
+                             aria-label="Ảnh không gian bảo tàng">
+                            <div class="museum-intro-gallery-item">
+                                <div class="museum-intro-photo-placeholder" role="img" aria-label="Ảnh giới thiệu bảo tàng chưa được tải lên">
+                                    <i class="fas fa-image" aria-hidden="true"></i>
+                                    <span data-machine-translate>Ảnh giới thiệu bảo tàng chưa được tải lên</span>
+                                </div>
+                            </div>
                         </div>
                     <?php endif; ?>
-                </div>
-                <div class="museum-intro-gallery-item">
-                    <figure class="museum-history-photo museum-tour-card mb-0">
-                        <div id="museumTourVirtualPanel" class="museum-tour-visual">
-                        <?php if ($virtualTourImageSrc !== ''): ?>
-                            <div id="museumTourViewer" class="museum-tour-viewer"
-                                 data-panorama="<?= htmlspecialchars($virtualTourImageSrc, ENT_QUOTES, 'UTF-8') ?>"
-                                 role="img" aria-label="Tham quan ảo 360 độ"></div>
-                            <p id="museumTourStatus" class="museum-tour-status small text-danger text-center d-none" role="status" aria-live="polite"></p>
-                        <?php else: ?>
-                            <div class="museum-tour-map-frame">
-                                <iframe
-                                    src="<?= htmlspecialchars($googleMapsTourEmbedUrl, ENT_QUOTES, 'UTF-8') ?>"
-                                    title="Tham quan ảo 360 độ xung quanh Bảo tàng Văn hóa Dân tộc Khmer"
-                                    allowfullscreen
-                                    allow="accelerometer; gyroscope; xr-spatial-tracking"
-                                    loading="lazy"
-                                    referrerpolicy="strict-origin-when-cross-origin">
-                                </iframe>
-                                <a href="https://maps.app.goo.gl/WqVGrAo7fPkNi5PY6"
-                                   class="museum-tour-map-link btn btn-sm"
-                                   target="_blank" rel="noopener noreferrer" data-machine-translate>Mở trên Google Maps</a>
-                            </div>
-                        <?php endif; ?>
+                    <div class="carousel-item" role="group" aria-roledescription="slide"
+                         aria-label="Tham quan không gian bảo tàng">
+                        <div class="museum-intro-gallery-item">
+                            <figure class="museum-history-photo museum-tour-card mb-0">
+                                <div id="museumTourVirtualPanel" class="museum-tour-visual">
+                                <?php if ($virtualTourImageSrc !== ''): ?>
+                                    <div id="museumTourViewer" class="museum-tour-viewer"
+                                         data-panorama="<?= htmlspecialchars($virtualTourImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                         role="img" aria-label="Tham quan ảo 360 độ"></div>
+                                    <p id="museumTourStatus" class="museum-tour-status small text-danger text-center d-none" role="status" aria-live="polite"></p>
+                                <?php else: ?>
+                                    <div class="museum-tour-map-frame">
+                                        <iframe
+                                            src="<?= htmlspecialchars($googleMapsTourEmbedUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                            title="Tham quan ảo 360 độ xung quanh Bảo tàng Văn hóa Dân tộc Khmer"
+                                            allowfullscreen
+                                            allow="accelerometer; gyroscope; xr-spatial-tracking"
+                                            loading="lazy"
+                                            referrerpolicy="strict-origin-when-cross-origin">
+                                        </iframe>
+                                        <a href="https://maps.app.goo.gl/WqVGrAo7fPkNi5PY6"
+                                           class="museum-tour-map-link btn btn-sm"
+                                           target="_blank" rel="noopener noreferrer" data-machine-translate>Mở trên Google Maps</a>
+                                    </div>
+                                <?php endif; ?>
+                                </div>
+                                <?php if ($museumHistoryImageSrc !== ''): ?>
+                                    <div id="museumTourHistoryPanel" class="museum-tour-visual d-none">
+                                        <img class="museum-tour-history-image"
+                                             src="<?= htmlspecialchars($museumHistoryImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                             alt="<?= htmlspecialchars($museumIntroSettings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?>"
+                                             data-machine-translate-attribute="alt">
+                                    </div>
+                                    <div class="museum-tour-view-switch" role="group" aria-label="Chế độ hiển thị" data-machine-translate-attribute="aria-label">
+                                        <button type="button" class="is-active" data-museum-tour-mode="virtual" aria-pressed="true" data-machine-translate>Tham quan ảo</button>
+                                        <button type="button" data-museum-tour-mode="history" aria-pressed="false" data-machine-translate>Ảnh tư liệu</button>
+                                    </div>
+                                <?php endif; ?>
+                            </figure>
                         </div>
-                        <?php if ($museumHistoryImageSrc !== ''): ?>
-                            <div id="museumTourHistoryPanel" class="museum-tour-visual d-none">
-                                <img class="museum-tour-history-image"
-                                     src="<?= htmlspecialchars($museumHistoryImageSrc, ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($museumIntroSettings['intro_history_title'], ENT_QUOTES, 'UTF-8') ?>"
-                                     data-machine-translate-attribute="alt">
-                            </div>
-                            <div class="museum-tour-view-switch" role="group" aria-label="Chế độ hiển thị" data-machine-translate-attribute="aria-label">
-                                <button type="button" class="is-active" data-museum-tour-mode="virtual" aria-pressed="true" data-machine-translate>Tham quan ảo</button>
-                                <button type="button" data-museum-tour-mode="history" aria-pressed="false" data-machine-translate>Ảnh tư liệu</button>
-                            </div>
-                        <?php endif; ?>
-                        <figcaption class="museum-intro-caption museum-tour-caption text-muted small">
-                            <span id="museumTourVirtualCaption" data-machine-translate>
-                                <?= htmlspecialchars($museumIntroSettings['virtual_tour_title'] ?? 'Tham quan ảo 360°', ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                            <?php if ($museumHistoryImageSrc !== ''): ?>
-                                <span id="museumTourHistoryCaption" class="d-none" data-machine-translate>Ảnh tư liệu</span>
-                            <?php endif; ?>
-                        </figcaption>
-                    </figure>
+                    </div>
                 </div>
             </div>
+            <div class="museum-spaces-slider">
+                <input id="museumSpacesSlider" type="range" min="0" max="<?= $museumSpacePhotoCount ?>"
+                       value="0" step="1" aria-label="Điều hướng không gian bảo tàng"
+                       data-machine-translate-attribute="aria-label">
+                <output class="museum-spaces-slider-count" aria-live="polite">
+                    <span id="museumSpacesCurrentSlide">01</span>
+                    <span>/ <?= str_pad((string) ($museumSpacePhotoCount + 1), 2, '0', STR_PAD_LEFT) ?></span>
+                </output>
+            </div>
+            </div>
+            </div>
+            <script>
+            (() => {
+                const carouselElement = document.getElementById('museumSpacesCarousel');
+                const slider = document.getElementById('museumSpacesSlider');
+                const currentSlide = document.getElementById('museumSpacesCurrentSlide');
+                if (!carouselElement || !slider || !currentSlide) return;
+
+                const maxSlide = Number(slider.max);
+                const updateSlider = (slideIndex) => {
+                    const index = Math.max(0, Math.min(maxSlide, slideIndex));
+                    slider.value = String(index);
+                    slider.style.setProperty(
+                        '--museum-space-progress',
+                        `${maxSlide === 0 ? 0 : (index / maxSlide) * 100}%`
+                    );
+                    slider.setAttribute('aria-valuetext', `${index + 1} / ${maxSlide + 1}`);
+                    currentSlide.textContent = String(index + 1).padStart(2, '0');
+                };
+
+                slider.addEventListener('input', () => updateSlider(Number(slider.value)));
+                slider.addEventListener('change', () => {
+                    if (!window.bootstrap || !window.bootstrap.Carousel) {
+                        console.error('Bootstrap carousel is unavailable for the museum spaces slider.');
+                        return;
+                    }
+                    window.bootstrap.Carousel.getOrCreateInstance(carouselElement).to(Number(slider.value));
+                });
+                carouselElement.addEventListener('slid.bs.carousel', (event) => updateSlider(event.to));
+                updateSlider(0);
+            })();
+            </script>
             <?php if ($virtualTourImageSrc !== ''): ?>
             <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
             <script>
@@ -704,23 +803,39 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                 const viewerElement = document.getElementById('museumTourViewer');
                 const status = document.getElementById('museumTourStatus');
                 if (!viewerElement || !status) return;
-                if (!window.pannellum || typeof window.pannellum.viewer !== 'function') {
-                    status.textContent = 'Không thể tải trình tham quan 360°. Vui lòng tải lại trang.';
-                    status.classList.remove('d-none');
-                    console.error('The 360-degree panorama viewer library did not load.');
-                    return;
+                const carousel = document.getElementById('museumSpacesCarousel');
+                let tourViewer = null;
+                const initializeTourViewer = () => {
+                    if (tourViewer) {
+                        tourViewer.resize();
+                        return;
+                    }
+                    if (!window.pannellum || typeof window.pannellum.viewer !== 'function') {
+                        status.textContent = 'Không thể tải trình tham quan 360°. Vui lòng tải lại trang.';
+                        status.classList.remove('d-none');
+                        console.error('The 360-degree panorama viewer library did not load.');
+                        return;
+                    }
+                    tourViewer = window.pannellum.viewer('museumTourViewer', {
+                        type: 'equirectangular',
+                        panorama: viewerElement.dataset.panorama,
+                        autoLoad: true,
+                        showZoomCtrl: true,
+                        showFullscreenCtrl: true,
+                        mouseZoom: true,
+                        hfov: 100,
+                        pitch: 0,
+                        yaw: 0
+                    });
+                };
+                const tourSlide = viewerElement.closest('.carousel-item');
+                if (carousel && tourSlide && !tourSlide.classList.contains('active')) {
+                    carousel.addEventListener('slid.bs.carousel', () => {
+                        if (tourSlide.classList.contains('active')) initializeTourViewer();
+                    });
+                } else {
+                    initializeTourViewer();
                 }
-                window.pannellum.viewer('museumTourViewer', {
-                    type: 'equirectangular',
-                    panorama: viewerElement.dataset.panorama,
-                    autoLoad: true,
-                    showZoomCtrl: true,
-                    showFullscreenCtrl: true,
-                    mouseZoom: true,
-                    hfov: 100,
-                    pitch: 0,
-                    yaw: 0
-                });
             })();
             </script>
             <?php endif; ?>
@@ -729,17 +844,13 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             (() => {
                 const virtualPanel = document.getElementById('museumTourVirtualPanel');
                 const historyPanel = document.getElementById('museumTourHistoryPanel');
-                const virtualCaption = document.getElementById('museumTourVirtualCaption');
-                const historyCaption = document.getElementById('museumTourHistoryCaption');
                 const modeButtons = document.querySelectorAll('[data-museum-tour-mode]');
-                if (!virtualPanel || !historyPanel || !virtualCaption || !historyCaption) return;
+                if (!virtualPanel || !historyPanel) return;
                 modeButtons.forEach((button) => {
                     button.addEventListener('click', () => {
                         const showHistory = button.dataset.museumTourMode === 'history';
                         virtualPanel.classList.toggle('d-none', showHistory);
                         historyPanel.classList.toggle('d-none', !showHistory);
-                        virtualCaption.classList.toggle('d-none', showHistory);
-                        historyCaption.classList.toggle('d-none', !showHistory);
                         if (!showHistory) window.dispatchEvent(new Event('resize'));
                         modeButtons.forEach((modeButton) => {
                             const isActive = modeButton === button;
@@ -830,7 +941,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         audio.currentTime = 0;
         updateButton(false);
     };
-    const speakText = (keepStatus, run) => {
+    const speakText = (keepStatus, run, isAutomatic = false) => {
         if (!('speechSynthesis' in window)) {
             status.textContent = messages[languageCode()].unsupported;
             updateButton(false);
@@ -857,9 +968,11 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         utterance.onend = () => {
             if (run === narrationRun) updateButton(false);
         };
-        utterance.onerror = () => {
+        utterance.onerror = (event) => {
             if (run !== narrationRun) return;
-            status.textContent = messages[languageCode()].speechError;
+            status.textContent = isAutomatic && event.error === 'not-allowed'
+                ? ''
+                : messages[languageCode()].speechError;
             updateButton(false);
         };
         if (!keepStatus) status.textContent = '';
@@ -867,7 +980,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(utterance);
     };
-    const startNarration = () => {
+    const startNarration = (isAutomatic = false) => {
         const run = ++narrationRun;
         updateButton(true);
         languageTranslationsReady.then(() => {
@@ -882,17 +995,22 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                     if (run !== narrationRun) return;
                     status.textContent = '';
                     updateButton(true);
-                }).catch(() => {
+                }).catch((error) => {
                     if (run !== narrationRun) return;
+                    if (isAutomatic && error.name === 'NotAllowedError') {
+                        status.textContent = '';
+                        updateButton(false);
+                        return;
+                    }
                     status.textContent = messages[language].audioError;
-                    speakText(true, run);
+                    speakText(true, run, isAutomatic);
                 });
                 return;
             }
             if (button.dataset.mode === 'audio') {
                 status.textContent = messages[language].noRecording;
             }
-            speakText(button.dataset.mode === 'audio', run);
+            speakText(button.dataset.mode === 'audio', run, isAutomatic);
         });
     };
     const resumeNarration = () => {
@@ -930,9 +1048,18 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     });
     document.addEventListener('shown.bs.modal', resumeNarration);
     audio.addEventListener('ended', () => updateButton(false));
+    let initialLanguageReady = false;
     window.addEventListener('museum-language-change', (event) => {
         languageTranslationsReady = Promise.resolve(event.detail.translationsReady);
         const nextLanguage = event.detail.language;
+        if (!initialLanguageReady) {
+            initialLanguageReady = true;
+            currentNarrationLanguage = nextLanguage;
+            languageTranslationsReady.then(() => {
+                if (!button.classList.contains('btn-warning')) startNarration(true);
+            });
+            return;
+        }
         if (nextLanguage === currentNarrationLanguage) return;
         currentNarrationLanguage = nextLanguage;
 
@@ -945,6 +1072,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         status.textContent = '';
         updateButton(false);
     });
+    window.addEventListener('load', () => {
+        if (initialLanguageReady || button.classList.contains('btn-warning')) return;
+        startNarration(true);
+    }, { once: true });
     updateButton(false);
 })();
 </script>
@@ -1581,11 +1712,170 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-intro-content {
         max-width: 100%;
     }
-    .museum-intro-gallery {
+    .museum-spaces-layout {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: clamp(.75rem, 2vw, 1.5rem);
+        grid-template-columns: minmax(0, 1fr) minmax(280px, .42fr);
+        grid-template-areas: "image heading";
         align-items: stretch;
+        gap: clamp(1.5rem, 3vw, 3.25rem);
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    .museum-spaces-heading {
+        grid-area: heading;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 100%;
+        margin: 0;
+        padding: 1.1rem 0 1.1rem clamp(1.25rem, 2.5vw, 2rem);
+        border-left: 4px solid #c8961e;
+        text-align: left;
+    }
+    .museum-spaces-heading h2 {
+        width: 100%;
+        max-width: 12ch;
+        margin-bottom: 0;
+        color: #294631;
+        font-size: clamp(2.2rem, 4.6vw, 4rem);
+        font-weight: 800;
+        letter-spacing: -.035em;
+        line-height: 1.18;
+        text-wrap: balance;
+    }
+    .museum-spaces-heading p {
+        margin: 0;
+        color: #756b58;
+        font-size: .9rem;
+    }
+    .museum-spaces-frame {
+        grid-area: image;
+        position: relative;
+        max-width: 1400px;
+        margin: 0 auto;
+        overflow: hidden;
+        border: 1px solid rgba(200, 150, 30, .32);
+        border-radius: 1.25rem;
+        background: #fffdfa;
+        box-shadow: 0 1rem 2.5rem rgba(67, 45, 8, .2);
+    }
+    .museum-spaces-carousel {
+        margin: 0;
+    }
+    .museum-spaces-carousel .carousel-inner {
+        overflow: hidden;
+        border-radius: 1.25rem 1.25rem 0 0;
+        background: #fdf6e3;
+        box-shadow: none;
+    }
+    .museum-spaces-slider {
+        position: absolute;
+        right: auto;
+        bottom: clamp(.65rem, 2vw, 1.25rem);
+        left: 50%;
+        z-index: 5;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .65rem;
+        width: min(72%, 560px);
+        margin: 0;
+        padding: .3rem .5rem .3rem .9rem;
+        transform: translateX(-50%);
+        border: 1px solid rgba(255, 255, 255, .72);
+        border-radius: 999px;
+        background: rgba(255, 253, 250, .9);
+        box-shadow: 0 .45rem 1.4rem rgba(20, 18, 12, .28);
+        backdrop-filter: blur(8px);
+    }
+    @media (max-width: 991.98px) {
+        .museum-spaces-layout {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas:
+                "heading"
+                "image";
+            gap: 1rem;
+        }
+        .museum-spaces-heading {
+            display: block;
+            padding: 0;
+            border-left: 0;
+            text-align: center;
+        }
+        .museum-spaces-heading h2 {
+            max-width: none;
+            font-size: clamp(1.7rem, 5vw, 2.4rem);
+        }
+    }
+    .museum-spaces-slider input[type="range"] {
+        --museum-space-progress: 0%;
+        width: 100%;
+        height: 1.6rem;
+        margin: 0;
+        appearance: none;
+        background: transparent;
+        cursor: ew-resize;
+    }
+    .museum-spaces-slider input[type="range"]::-webkit-slider-runnable-track {
+        height: 5px;
+        border-radius: 999px;
+        background: linear-gradient(
+            to right,
+            #a07010 0,
+            #d2aa4c var(--museum-space-progress),
+            rgba(112, 99, 72, .2) var(--museum-space-progress),
+            rgba(112, 99, 72, .2) 100%
+        );
+    }
+    .museum-spaces-slider input[type="range"]::-webkit-slider-thumb {
+        width: 17px;
+        height: 17px;
+        margin-top: -6px;
+        appearance: none;
+        border: 3px solid #fff;
+        border-radius: 50%;
+        background: #a07010;
+        box-shadow: 0 0 0 3px rgba(160, 112, 16, .2), 0 2px 6px rgba(48, 40, 23, .25);
+    }
+    .museum-spaces-slider input[type="range"]::-moz-range-track {
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(112, 99, 72, .2);
+    }
+    .museum-spaces-slider input[type="range"]::-moz-range-progress {
+        height: 5px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #a07010, #d2aa4c);
+    }
+    .museum-spaces-slider input[type="range"]::-moz-range-thumb {
+        width: 11px;
+        height: 11px;
+        border: 3px solid #fff;
+        border-radius: 50%;
+        background: #a07010;
+        box-shadow: 0 0 0 3px rgba(160, 112, 16, .2), 0 2px 6px rgba(48, 40, 23, .25);
+    }
+    .museum-spaces-slider input[type="range"]:focus-visible {
+        outline: 2px solid #294631;
+        outline-offset: 3px;
+        border-radius: 999px;
+    }
+    .museum-spaces-slider-count {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        min-width: 4.1rem;
+        justify-content: center;
+        padding: .35rem .65rem;
+        border-radius: 999px;
+        background: #294631;
+        color: #fff;
+        font-size: .75rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+    }
+    .museum-spaces-slider-count span:last-child {
+        color: rgba(255, 255, 255, .68);
     }
     .museum-intro-gallery-item {
         min-width: 0;
@@ -1594,7 +1884,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         position: relative;
         overflow: hidden;
         height: auto;
-        aspect-ratio: 4 / 3;
+        aspect-ratio: 16 / 9;
         border: 1px solid rgba(200, 150, 30, .32);
         border-radius: 1.25rem;
         background: #fdf6e3;
@@ -1603,7 +1893,8 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-intro-photo img {
         display: block;
         width: 100%;
-        aspect-ratio: 4 / 3;
+        height: 100%;
+        aspect-ratio: 16 / 9;
         object-fit: cover;
         object-position: center;
     }
@@ -1644,20 +1935,37 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 1199.98px) {
         .museum-homepage .navbar-custom .museum-narration-controls {
+            order: 2;
+            margin-left: .5rem;
+        }
+        .museum-homepage .navbar-custom .navbar-brand {
+            flex: 0 0 100%;
+            max-width: 100%;
+            white-space: normal;
+        }
+        .museum-homepage .navbar-custom .navbar-brand span {
+            overflow: visible;
+            text-overflow: clip;
+            white-space: normal;
+        }
+        .museum-homepage .navbar-custom .navbar-toggler {
             order: 1;
-            margin-left: .25rem;
+            margin-left: 0;
+        }
+        .museum-homepage .navbar-custom .language-picker {
+            order: 3;
+            margin-left: auto;
+        }
+        .museum-homepage .navbar-custom .navbar-collapse {
+            order: 4;
         }
     }
     @media (max-width: 575.98px) {
         .museum-homepage .navbar-custom > .container {
             gap: .35rem;
         }
-        .museum-homepage .navbar-custom .navbar-brand {
-            max-width: 38%;
-        }
         .museum-homepage .navbar-custom .museum-narration-controls {
             gap: 0;
-            margin-left: 0;
         }
         .museum-homepage .navbar-custom .museum-narration-button {
             width: 32px;
@@ -1678,7 +1986,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-tour-card {
         position: relative;
         height: auto;
-        aspect-ratio: 4 / 3;
+        aspect-ratio: 16 / 9;
     }
     .museum-tour-visual {
         position: absolute;
@@ -1731,17 +2039,6 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-tour-view-switch button:focus-visible {
         outline: 2px solid #fff;
         outline-offset: 2px;
-    }
-    .museum-tour-caption {
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 3;
-        padding: .55rem .75rem .65rem;
-        margin: 0 !important;
-        background: rgba(255, 255, 255, .9);
-        text-align: center;
     }
     .museum-tour-status {
         position: absolute;
@@ -1803,7 +2100,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     .museum-intro-photo-placeholder {
         display: flex;
         height: auto;
-        aspect-ratio: 4 / 3;
+        aspect-ratio: 16 / 9;
         flex-direction: column;
         align-items: center;
         justify-content: center;
@@ -1820,13 +2117,20 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     @media (max-width: 991.98px) {
     }
     @media (max-width: 575.98px) {
-        .museum-intro-gallery {
-            grid-template-columns: minmax(0, 1fr);
+        .museum-intro-photo,
+        .museum-tour-card {
+            aspect-ratio: 4 / 3;
         }
-        .museum-intro-photo .museum-intro-caption {
-            padding: .4rem;
-            font-size: .72rem;
-            line-height: 1.3;
+        .museum-intro-photo img {
+            aspect-ratio: 4 / 3;
+        }
+        .museum-intro-photo-placeholder {
+            aspect-ratio: 4 / 3;
+        }
+        .museum-spaces-slider {
+            gap: .6rem;
+            width: min(88%, 560px);
+            padding-left: .7rem;
         }
         .museum-history-photo-placeholder,
         .museum-intro-photo-placeholder {

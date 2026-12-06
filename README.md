@@ -1,9 +1,9 @@
 # Website quản lý Bảo tàng Văn hóa Dân tộc Khmer
 
-Website phục vụ giới thiệu và quản lý hoạt động của Bảo tàng Văn hóa Dân tộc
-Khmer tỉnh Vĩnh Long. Hệ thống cung cấp thông tin về bảo tàng, hiện vật và sự
-kiện; hỗ trợ đăng ký tham quan, đánh giá trải nghiệm và quản lý nội dung qua
-trang quản trị.
+Đề tài tập trung xây dựng website giới thiệu và quản lý hoạt động của Bảo tàng
+Văn hóa Dân tộc Khmer tỉnh Vĩnh Long. Website cung cấp thông tin về bảo tàng,
+hiện vật và sự kiện; hỗ trợ đăng ký tham quan, đánh giá trải nghiệm và quản lý
+nội dung qua trang quản trị.
 
 ## Chức năng
 
@@ -22,6 +22,8 @@ trang quản trị.
   có thể hiển thị bản đồ Google Maps.
 - Chuyển đổi giao diện giữa tiếng Việt, tiếng Anh và tiếng Khmer; sử dụng
   chức năng thuyết minh bằng giọng đọc hoặc tệp âm thanh đã cấu hình.
+- Khám phá ảnh giới thiệu và tham quan ảo 360° theo từng trang bằng thao tác
+  vuốt ngang hoặc nút chuyển.
 
 ### Dành cho quản trị viên
 
@@ -30,6 +32,8 @@ trang quản trị.
 - Quản lý banner trang chủ, ảnh/nội dung giới thiệu, thuyết minh và thông tin
   chân trang; chỉnh sửa ảnh và thuyết minh ngay tại mục giới thiệu trên trang
   tổng quan quản trị.
+- Tải nhiều ảnh không gian bảo tàng cùng lúc; ảnh được hiển thị thành từng
+  trang trong carousel ngang trên trang chủ.
 - Xem, phân công và cập nhật trạng thái đăng ký tham quan.
 - Quản lý đánh giá, câu trả lời khảo sát và câu hỏi khảo sát.
 - Xem thống kê khách truy cập theo ngày và quản lý các nội dung trang web.
@@ -90,7 +94,7 @@ Không dùng hoặc công khai thông tin đăng nhập/mật khẩu quản tr�
 Apache/VirtualHost:
 
 - `MUSEUM_MAIL_USERNAME`: tài khoản gửi thư.
-- `MUSEUM_MAIL_PASSWORD`: mật khẩu ứng dụng SMTP.
+- `MUSEUM_MAIL_PASSWORD`: mật khẩu xác thực SMTP.
 - `MUSEUM_MAIL_ADMIN`: địa chỉ nhận thông báo.
 
 Nếu chưa cấu hình SMTP, các chức năng chính vẫn chạy nhưng email không được
@@ -101,12 +105,12 @@ sẻ tệp này hoặc thông tin SMTP lên GitHub.
 
 ### Cách hoạt động
 
-- [`database.sql`](./database.sql) là schema khởi tạo và dữ liệu mẫu công khai.
-  Tệp không chứa tài khoản quản trị, đánh giá cá nhân, đăng ký tham quan hay mã
-  định danh khách truy cập.
+- [`database.sql`](./database.sql) là schema đầy đủ để cài mới và dữ liệu mẫu
+  công khai, gồm các bảng giới hạn API. Tệp không chứa tài khoản quản trị, đánh
+  giá cá nhân, đăng ký tham quan hay mã định danh khách truy cập.
 - `config/db.php` đọc cấu hình kết nối từ biến môi trường, có thể ghi đè bằng
   `config/db.local.php`, thiết lập charset `utf8mb4` và múi giờ `+07:00`.
-- Khi kết nối, ứng dụng có thể tự bổ sung một số bảng/cột cho tính năng khảo
+- Khi kết nối, website có thể tự bổ sung một số bảng/cột cho tính năng khảo
   sát, thống kê truy cập và tương thích database cũ. Hãy sao lưu trước khi
   nâng cấp database đang sử dụng.
 - Ảnh/video được lưu thành tệp trong `images/` hoặc `uploads/`; database lưu
@@ -121,6 +125,9 @@ sẻ tệp này hoặc thông tin SMTP lên GitHub.
 | `admins` | Tài khoản quản trị; mật khẩu được lưu dưới dạng hash. |
 | `admin_password_reset_codes` | Mã xác minh khôi phục mật khẩu, thời hạn và số lần thử. |
 | `admin_password_resets` | Token khôi phục mật khẩu đã băm và thời hạn sử dụng. |
+| `admin_api_tokens` | Token API quản trị đã băm, thời hạn và lần sử dụng gần nhất. |
+| `admin_api_login_attempts` | Lịch sử thử đăng nhập API với địa chỉ IP và tên đăng nhập đã băm. |
+| `api_public_rate_limits` | Bộ đếm giới hạn tần suất API công khai theo IP đã băm và endpoint. |
 | `artifacts` | Hiện vật, mô tả, ảnh và tình trạng bảo quản. |
 | `events` | Sự kiện, mô tả, ảnh và thời gian diễn ra. |
 | `media` | Banner và media khác; `table` phân loại loại nội dung, `url` lưu đường dẫn. |
@@ -135,6 +142,8 @@ sẻ tệp này hoặc thông tin SMTP lên GitHub.
 
 Các khóa ngoại được khai báo trực tiếp trong schema:
 
+- `admin_api_tokens.admin_id` → `admins.id` (xóa quản trị viên thì token API
+  của tài khoản đó bị xóa theo).
 - `admin_password_reset_codes.admin_id` → `admins.id` (tối đa một bản ghi mã
   cho mỗi quản trị viên; xóa quản trị viên thì mã bị xóa theo).
 - `admin_password_resets.admin_id` → `admins.id` (xóa quản trị viên thì token
@@ -143,7 +152,7 @@ Các khóa ngoại được khai báo trực tiếp trong schema:
   (quản trị viên tạo nội dung; khi xóa quản trị viên, nội dung được giữ và
   `admin_id` chuyển thành `NULL`).
 
-Một số liên kết được ứng dụng quản lý theo ID nhưng **không có khóa ngoại trong
+Một số liên kết được website quản lý theo ID nhưng **không có khóa ngoại trong
 schema hiện tại**:
 
 - `visit_registrations.assigned_admin_id` liên kết logic với `admins.id`.
@@ -180,8 +189,8 @@ chạy trên môi trường thật.
   cho môi trường cá nhân.
 - `icons/`: biểu tượng website trên tab trình duyệt.
 - `database.sql`: schema và dữ liệu bảo tàng dùng khi tạo database mới.
-- `database_migration_visit_registrations.sql`,
-  `database_migration_remove_public_accounts.sql`: cập nhật database cũ.
+- `database_migration_*.sql`: cập nhật database cũ; xem chú thích từng tệp
+  trước khi chạy.
 - `images/`, `uploads/`: ảnh/video cần sao lưu cùng database khi di chuyển hệ thống.
 - `phpmailer/`, `khung/`: thư viện và tài nguyên đi kèm.
 
