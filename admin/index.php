@@ -1007,7 +1007,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             </a>
         </nav>
         <section class="mb-4">
-            <details id="virtualTourManagement" class="dashboard-disclosure" open>
+            <details id="virtualTourManagement" class="dashboard-disclosure">
                 <summary class="dashboard-disclosure-summary">
                     <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
                         <span data-machine-translate>Quản lý tham quan ảo 360°</span>
