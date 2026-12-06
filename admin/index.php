@@ -148,7 +148,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('Vui lòng chọn ảnh panorama 360° hợp lệ.');
                 }
                 $dashboardSettings['virtual_tour_image'] = 'uploads/virtual-tour/' . $tourFilename;
-            } elseif ($dashboardSettings['virtual_tour_image'] === '') {
+            } elseif (
+                !preg_match(
+                    '#^uploads/virtual-tour/[a-f0-9]{32}\.(?:jpg|png|webp)$#i',
+                    trim((string) $dashboardSettings['virtual_tour_image'])
+                )
+                || !is_file(
+                    dirname(__DIR__) . DIRECTORY_SEPARATOR
+                    . str_replace('/', DIRECTORY_SEPARATOR, trim((string) $dashboardSettings['virtual_tour_image']))
+                )
+            ) {
                 throw new RuntimeException('Vui lòng chọn ảnh panorama 360° để hiển thị tham quan ảo.');
             }
             $dashboardMessage = 'Đã cập nhật tham quan ảo 360°.';
@@ -821,6 +830,21 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             object-position: left center;
             background: #f8f9fa;
         }
+        .virtual-tour-preview {
+            width: 100%;
+            max-width: 760px;
+            aspect-ratio: 2 / 1;
+            overflow: hidden;
+            border: 1px solid #d8d2c4;
+            border-radius: .75rem;
+            background: #171613;
+        }
+        .virtual-tour-preview img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
     </style>
 </head>
 <body>
@@ -985,6 +1009,55 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                 <span class="dashboard-quick-link-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
             </a>
         </nav>
+        <section class="mb-4">
+            <details id="virtualTourManagement" class="dashboard-disclosure" open>
+                <summary class="dashboard-disclosure-summary">
+                    <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
+                        <span data-machine-translate>Quản lý tham quan ảo 360°</span>
+                    </h2>
+                    <span class="dashboard-disclosure-toggle" aria-hidden="true">
+                        <i class="fas fa-plus"></i><i class="fas fa-minus"></i>
+                    </span>
+                </summary>
+                <div class="card-body p-3 p-md-4">
+                    <?php $virtualTourPreview = admin_image_src($dashboardSettings['virtual_tour_image'], 'virtual-tour'); ?>
+                    <?php if ($virtualTourPreview): ?>
+                        <div class="mb-3">
+                            <p class="form-label fw-semibold" data-machine-translate>Ảnh panorama hiện tại</p>
+                            <div class="virtual-tour-preview">
+                                <img src="<?= htmlspecialchars($virtualTourPreview, ENT_QUOTES, 'UTF-8') ?>"
+                                     alt="Ảnh panorama đang dùng cho tham quan ảo">
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-info" role="status">
+                            <span data-machine-translate>Chưa có ảnh panorama 360°. Trang chủ đang dùng Google Maps thay thế. Tải ảnh panorama tỷ lệ 2:1 để bật tham quan 360°.</span>
+                        </div>
+                    <?php endif; ?>
+                    <form method="post" enctype="multipart/form-data" class="d-grid gap-3">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="dashboard_action" value="save_virtual_tour">
+                        <div>
+                            <label class="form-label" for="virtualTourTitle" data-machine-translate>Tiêu đề tham quan</label>
+                            <input class="form-control" id="virtualTourTitle" type="text" name="virtual_tour_title"
+                                   maxlength="200" required
+                                   value="<?= htmlspecialchars($dashboardSettings['virtual_tour_title'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div>
+                            <label class="form-label" for="tourImageFile" data-machine-translate>Ảnh panorama 360°</label>
+                            <input class="form-control" id="tourImageFile" type="file" name="tour_image_file"
+                                   accept="image/jpeg,image/png,image/webp">
+                            <div class="form-text" data-machine-translate>Chọn ảnh panorama ngang tỷ lệ 2:1 (ví dụ 4000 × 2000 px), JPG, PNG hoặc WEBP, tối đa 5 MB. Để trống nếu muốn giữ ảnh hiện tại.</div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-warning text-white">
+                                <i class="fas fa-save me-1"></i><span data-machine-translate>Lưu tham quan ảo</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </details>
+        </section>
         <details id="visitorAnalytics" class="dashboard-disclosure mb-5">
             <summary class="dashboard-disclosure-summary">
                 <div>
