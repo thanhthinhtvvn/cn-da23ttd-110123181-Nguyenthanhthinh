@@ -236,42 +236,42 @@ if (!$isPhotoBoothEmbedded) {
                                             <i class="fas fa-camera me-1"></i>Chụp ảnh 1/4
                                         </button>
                                         <label class="btn btn-outline-secondary mb-0" for="checkin-photo-file">
-                                            <i class="fas fa-image me-1"></i>Chọn ảnh (tối đa 4)
+                                            <i class="fas fa-image me-1"></i><span data-machine-translate>Chọn ảnh (tối đa 4)</span>
                                         </label>
                                         <input id="checkin-photo-file" class="visually-hidden" type="file" accept="image/*" multiple>
                                     </div>
                                 </div>
                                 <div id="checkin-result" class="checkin-result mt-4 d-none">
-                                    <h3 class="h6 fw-bold text-center">Dải photobooth của bạn</h3>
+                                    <h3 class="h6 fw-bold text-center" data-machine-translate>Dải photobooth của bạn</h3>
                                     <img id="checkin-result-image" class="checkin-result-image-frame" alt="Dải photobooth check-in gồm bốn ảnh">
                                     <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
                                         <a id="checkin-download" class="btn btn-warning text-white" download="photobooth-bao-tang-khmer.jpg">
-                                            <i class="fas fa-download me-1"></i>Tải ảnh về
+                                            <i class="fas fa-download me-1"></i><span data-machine-translate>Tải ảnh về</span>
                                         </a>
                                         <button id="checkin-share" class="btn btn-outline-success" type="button">
-                                            <i class="fas fa-share-alt me-1"></i>Chia sẻ
+                                            <i class="fas fa-share-alt me-1"></i><span data-machine-translate>Chia sẻ</span>
                                         </button>
                                         <button id="checkin-edit-photo" class="btn btn-outline-primary" type="button"
                                                 aria-controls="checkin-edit-panel" aria-expanded="false">
-                                            <i class="fas fa-edit me-1"></i>Sửa 1 ảnh
+                                            <i class="fas fa-edit me-1"></i><span data-machine-translate>Sửa 1 ảnh</span>
                                         </button>
                                         <button id="checkin-retake" class="btn btn-outline-secondary" type="button">
-                                            <i class="fas fa-redo me-1"></i>Làm lại 4 ảnh
+                                            <i class="fas fa-redo me-1"></i><span data-machine-translate>Làm lại 4 ảnh</span>
                                         </button>
                                     </div>
                                     <div id="checkin-edit-panel" class="d-none mt-3 p-3 border rounded-3 bg-light">
                                         <div class="row g-2 align-items-end">
                                             <div class="col-12 col-sm-5">
-                                                <label class="form-label small mb-1" for="checkin-edit-slot">Ô ảnh cần sửa</label>
+                                                <label class="form-label small mb-1" for="checkin-edit-slot" data-machine-translate>Ô ảnh cần sửa</label>
                                                 <select id="checkin-edit-slot" class="form-select">
-                                                    <option value="0">Ô ảnh 1</option>
-                                                    <option value="1">Ô ảnh 2</option>
-                                                    <option value="2">Ô ảnh 3</option>
-                                                    <option value="3">Ô ảnh 4</option>
+                                                    <option value="0" data-machine-translate>Ô ảnh 1</option>
+                                                    <option value="1" data-machine-translate>Ô ảnh 2</option>
+                                                    <option value="2" data-machine-translate>Ô ảnh 3</option>
+                                                    <option value="3" data-machine-translate>Ô ảnh 4</option>
                                                 </select>
                                             </div>
                                             <div class="col-12 col-sm-7">
-                                                <label class="form-label small mb-1" for="checkin-edit-file">Ảnh thay thế</label>
+                                                <label class="form-label small mb-1" for="checkin-edit-file" data-machine-translate>Ảnh thay thế</label>
                                                 <input id="checkin-edit-file" class="form-control" type="file" accept="image/*">
                                             </div>
                                         </div>
@@ -280,24 +280,24 @@ if (!$isPhotoBoothEmbedded) {
                             </div>
                         </section>
                         <section class="checkin-frame-picker" aria-labelledby="checkin-frame-title">
-                            <h2 id="checkin-frame-title" class="h6 fw-bold mb-2">Chọn khung ảnh</h2>
-                            <p class="small text-muted mb-3">Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.</p>
+                            <h2 id="checkin-frame-title" class="h6 fw-bold mb-2" data-machine-translate>Chọn khung ảnh</h2>
+                            <p class="small text-muted mb-3" data-machine-translate>Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.</p>
                             <div class="checkin-frame-grid">
                                 <button class="frame-choice is-selected w-100" type="button" data-checkin-frame="lotus" aria-pressed="true">
                                     <span class="frame-swatch frame-swatch--lotus" aria-hidden="true"><img src="images/photobooth/sen-vang.svg" alt=""></span>
-                                    <span><strong>Múa Chằn</strong></span>
+                                    <span><strong data-machine-translate>Múa Chằn</strong></span>
                                 </button>
                                 <button class="frame-choice w-100" type="button" data-checkin-frame="mask" aria-pressed="false">
                                     <span class="frame-swatch frame-swatch--mask" aria-hidden="true"><img src="images/photobooth/mua-chan.svg" alt=""></span>
-                                    <span><strong>Nghệ thuật Âm nhạc</strong></span>
+                                    <span><strong data-machine-translate>Nghệ thuật Âm nhạc</strong></span>
                                 </button>
                                 <button class="frame-choice w-100" type="button" data-checkin-frame="mekong" aria-pressed="false">
                                     <span class="frame-swatch frame-swatch--mekong" aria-hidden="true"><img src="images/photobooth/mekong.svg" alt=""></span>
-                                    <span><strong>Đua Ghe Ngo</strong></span>
+                                    <span><strong data-machine-translate>Đua Ghe Ngo</strong></span>
                                 </button>
                                 <button class="frame-choice w-100" type="button" data-checkin-frame="night" aria-pressed="false">
                                     <span class="frame-swatch frame-swatch--night" aria-hidden="true"><img src="images/photobooth/dem-hoi.svg" alt=""></span>
-                                    <span><strong>Múa Rom Vong</strong></span>
+                                    <span><strong data-machine-translate>Múa Rom Vong</strong></span>
                                 </button>
                             </div>
                         </section>

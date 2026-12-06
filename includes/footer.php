@@ -538,6 +538,6 @@ if (filter_var($footerSettings['map_url'], FILTER_VALIDATE_URL)) {
     <script src="<?= !empty($isAdminDashboard) ? '../includes/page-transition.js' : 'includes/page-transition.js' ?>"
             data-icon-src="<?= !empty($isAdminDashboard) ? '../images/khmer-lotus.svg' : 'images/khmer-lotus.svg' ?>"
             data-label="Đang chuyển trang..." defer></script>
-    <script src="<?= !empty($isAdminDashboard) ? '../includes/language.js' : 'includes/language.js' ?>" defer></script>
+    <script src="<?= !empty($isAdminDashboard) ? '../includes/language.js' : 'includes/language.js' ?>?v=<?= (int) filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'language.js') ?>" defer></script>
 </body>
 </html>

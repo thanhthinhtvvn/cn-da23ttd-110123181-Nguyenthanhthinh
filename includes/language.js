@@ -348,6 +348,26 @@
             'Ảnh/ảnh chụp camera': 'Image / Camera Photo',
             'Mở camera': 'Open Camera',
             'Chụp ảnh': 'Take Photo',
+            'Chạm vào ô muốn chụp, nhấn Chụp ảnh để mở camera. Cần đủ 4 ảnh để tạo dải photobooth.': 'Tap a photo slot, then select Take Photo to open the camera. Four photos are required to create your photobooth strip.',
+            'Ảnh photobooth 1': 'Photobooth photo 1',
+            'Ảnh photobooth 2': 'Photobooth photo 2',
+            'Ảnh photobooth 3': 'Photobooth photo 3',
+            'Ảnh photobooth 4': 'Photobooth photo 4',
+            'Dải photobooth check-in gồm bốn ảnh': 'Check-in photobooth strip with four photos',
+            'Chọn ảnh (tối đa 4)': 'Choose Photos (up to 4)',
+            'Dải photobooth của bạn': 'Your Photobooth Strip',
+            'Tải ảnh về': 'Download Photo',
+            'Chia sẻ': 'Share',
+            'Sửa 1 ảnh': 'Replace a Photo',
+            'Làm lại 4 ảnh': 'Retake All 4 Photos',
+            'Ô ảnh cần sửa': 'Photo Slot to Replace',
+            'Ảnh thay thế': 'Replacement Photo',
+            'Chọn khung ảnh': 'Choose a Photo Frame',
+            'Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.': 'Choose a photobooth design for your four-photo strip.',
+            'Múa Chằn': 'Chằn Dance',
+            'Nghệ thuật Âm nhạc': 'Khmer Music',
+            'Đua Ghe Ngo': 'Ghe Ngo Boat Race',
+            'Múa Rom Vong': 'Rom Vong Dance',
             'Mã xác nhận': 'Verification Code',
             'Email đã đăng ký': 'Registered Email',
             'Nhập email quản trị': 'Enter administrator email',
@@ -941,6 +961,26 @@
             'Ảnh/ảnh chụp camera': 'រូបភាព / រូបថតកាមេរ៉ា',
             'Mở camera': 'បើកកាមេរ៉ា',
             'Chụp ảnh': 'ថតរូប',
+            'Chạm vào ô muốn chụp, nhấn Chụp ảnh để mở camera. Cần đủ 4 ảnh để tạo dải photobooth.': 'ចុចលើប្រអប់រូបថតដែលអ្នកចង់ថត រួចចុច ថតរូប ដើម្បីបើកកាមេរ៉ា។ ត្រូវការរូបថត ៤ សន្លឹកដើម្បីបង្កើតរូបថត photobooth។',
+            'Ảnh photobooth 1': 'រូបថត photobooth ១',
+            'Ảnh photobooth 2': 'រូបថត photobooth ២',
+            'Ảnh photobooth 3': 'រូបថត photobooth ៣',
+            'Ảnh photobooth 4': 'រូបថត photobooth ៤',
+            'Dải photobooth check-in gồm bốn ảnh': 'ស៊ុមរូបថត check-in photobooth មានរូបថត ៤ សន្លឹក',
+            'Chọn ảnh (tối đa 4)': 'ជ្រើសរើសរូបភាព (អតិបរមា ៤)',
+            'Dải photobooth của bạn': 'ស៊ុមរូបថត photobooth របស់អ្នក',
+            'Tải ảnh về': 'ទាញយករូបភាព',
+            'Chia sẻ': 'ចែករំលែក',
+            'Sửa 1 ảnh': 'ជំនួសរូបថតមួយសន្លឹក',
+            'Làm lại 4 ảnh': 'ថតរូបទាំង ៤ សន្លឹកឡើងវិញ',
+            'Ô ảnh cần sửa': 'ជ្រើសរើសរូបថតដែលត្រូវជំនួស',
+            'Ảnh thay thế': 'រូបភាពជំនួស',
+            'Chọn khung ảnh': 'ជ្រើសរើសស៊ុមរូបថត',
+            'Chọn mẫu photobooth cho dải ảnh gồm 4 khoảnh khắc.': 'ជ្រើសរើសរចនាប័ទ្ម photobooth សម្រាប់រូបថត ៤ សន្លឹក។',
+            'Múa Chằn': 'របាំយក្ស',
+            'Nghệ thuật Âm nhạc': 'សិល្បៈតន្ត្រី',
+            'Đua Ghe Ngo': 'ការប្រណាំងទូកង',
+            'Múa Rom Vong': 'របាំរាំវង់',
             'Mã xác nhận': 'លេខកូដផ្ទៀងផ្ទាត់',
             'Email đã đăng ký': 'អ៊ីមែលដែលបានចុះឈ្មោះ',
             'Nhập email quản trị': 'បញ្ចូលអ៊ីមែលអ្នកគ្រប់គ្រង',
@@ -1627,6 +1667,45 @@
                 : language === 'km'
                     ? 'ទូរស័ព្ទទំនាក់ទំនងសារមន្ទីរ៖ ' + hotlineLabel[1]
                     : 'Hotline: ' + hotlineLabel[1];
+        }
+        const captureButtonLabel = normalized.match(/^Chụp ảnh (\d+)\/4$/);
+        if (captureButtonLabel) {
+            return language === 'en'
+                ? 'Take Photo ' + captureButtonLabel[1] + '/4'
+                : 'ថតរូប ' + captureButtonLabel[1] + '/4';
+        }
+        const retakeButtonLabel = normalized.match(/^Chụp lại ô (\d+)\/4$/);
+        if (retakeButtonLabel) {
+            return language === 'en'
+                ? 'Retake Slot ' + retakeButtonLabel[1] + '/4'
+                : 'ថតប្រអប់រូបថត ' + retakeButtonLabel[1] + '/4 ឡើងវិញ';
+        }
+        const photoSlotLabel = normalized.match(/^Ô ảnh (\d+)$/);
+        if (photoSlotLabel) {
+            return language === 'en'
+                ? 'Photo Slot ' + photoSlotLabel[1]
+                : 'ប្រអប់រូបថត ' + photoSlotLabel[1];
+        }
+        const photoSlotActionLabel = normalized.match(/^Ô ảnh (\d+), (.+)$/);
+        if (photoSlotActionLabel && language === 'en') {
+            const action = {
+                'chọn để chụp hoặc thay ảnh': 'select to take or replace a photo',
+                'đã có ảnh, chạm để chọn ô cần sửa': 'has a photo; tap to select this slot for editing',
+                'chạm để chọn ô': 'tap to select this slot'
+            }[photoSlotActionLabel[2]];
+            if (action) {
+                return 'Photo Slot ' + photoSlotActionLabel[1] + ', ' + action;
+            }
+        }
+        if (photoSlotActionLabel && language === 'km') {
+            const action = {
+                'chọn để chụp hoặc thay ảnh': 'ចុចដើម្បីថត ឬជំនួសរូបភាព',
+                'đã có ảnh, chạm để chọn ô cần sửa': 'មានរូបភាពហើយ ចុចដើម្បីជ្រើសរើសប្រអប់នេះកែសម្រួល',
+                'chạm để chọn ô': 'ចុចដើម្បីជ្រើសរើសប្រអប់នេះ'
+            }[photoSlotActionLabel[2]];
+            if (action) {
+                return 'ប្រអប់រូបថត ' + photoSlotActionLabel[1] + ', ' + action;
+            }
         }
         return value;
     }
