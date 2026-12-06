@@ -632,8 +632,6 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                 <div id="museumNarrationStatus" class="museum-narration-status small text-muted"
                      role="status" aria-live="polite"></div>
             </div>
-            <audio id="museumNarrationAudio" preload="none"></audio>
-
             <div class="museum-intro-gallery">
                 <div class="museum-intro-gallery-item">
                     <?php if ($museumIntroImageSrc !== ''): ?>
@@ -768,6 +766,8 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
 </div>
 <script>
 (() => {
+    if (window.museumNarrationControllerInitialized) return;
+
     const narrationControls = document.getElementById('museumNarrationControls');
     const languagePicker = document.querySelector('.museum-homepage .navbar-custom .language-picker');
     if (narrationControls && languagePicker) {
@@ -781,6 +781,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         '.museum-intro-lead, .museum-intro-history h3, .museum-intro-history p'
     );
     if (!button || !audio || !status || narrationParts.length === 0) return;
+    window.museumNarrationControllerInitialized = true;
 
     const messages = {
         vi: {
@@ -820,6 +821,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         button.classList.toggle('btn-outline-warning', !isPlaying);
     };
     let narrationRun = 0;
+    let currentNarrationLanguage = languageCode();
     let languageTranslationsReady = Promise.resolve();
     const stopNarration = () => {
         narrationRun += 1;
@@ -893,6 +895,32 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             speakText(button.dataset.mode === 'audio', run);
         });
     };
+    const resumeNarration = () => {
+        if (!button.classList.contains('btn-warning')) return;
+
+        const speech = 'speechSynthesis' in window ? window.speechSynthesis : null;
+        if (speech && speech.paused) {
+            speech.resume();
+            return;
+        }
+
+        if (audio.currentSrc) {
+            if (!audio.paused || (speech && (speech.speaking || speech.pending))) return;
+            if (audio.ended) {
+                updateButton(false);
+                return;
+            }
+            const run = narrationRun;
+            audio.play().then(() => {
+                if (run === narrationRun) status.textContent = '';
+            }).catch(() => {
+                if (run !== narrationRun) return;
+                status.textContent = messages[languageCode()].audioError;
+                updateButton(false);
+            });
+            return;
+        }
+    };
     button.addEventListener('click', () => {
         if (button.classList.contains('btn-warning')) {
             stopNarration();
@@ -900,9 +928,14 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         }
         startNarration();
     });
+    document.addEventListener('shown.bs.modal', resumeNarration);
     audio.addEventListener('ended', () => updateButton(false));
     window.addEventListener('museum-language-change', (event) => {
         languageTranslationsReady = Promise.resolve(event.detail.translationsReady);
+        const nextLanguage = event.detail.language;
+        if (nextLanguage === currentNarrationLanguage) return;
+        currentNarrationLanguage = nextLanguage;
+
         const wasPlaying = button.classList.contains('btn-warning');
         if (wasPlaying) {
             stopNarration();

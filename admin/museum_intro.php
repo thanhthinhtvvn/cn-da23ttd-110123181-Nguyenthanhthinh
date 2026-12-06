@@ -3,6 +3,7 @@ require_once '../config/db.php';
 require_once '../includes/auth.php';
 require_once 'admin_helpers.php';
 check_admin_login();
+$isEmbeddedEditor = isset($_GET['embed']) && $_GET['embed'] === '1';
 
 if (!$conn->query("CREATE TABLE IF NOT EXISTS site_settings (
     setting_key VARCHAR(100) PRIMARY KEY,
@@ -109,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Không thể hoàn tất lưu nội dung giới thiệu: ' . $conn->error);
         }
         $transactionStarted = false;
-        header('Location: museum_intro.php?msg=saved');
+        header('Location: museum_intro.php?msg=saved' . ($isEmbeddedEditor ? '&embed=1' : ''));
         exit();
     } catch (RuntimeException $error) {
         if ($stmt instanceof mysqli_stmt) {
@@ -134,6 +135,11 @@ $hasIntroImage = preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.
 admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
 ?>
 <style>
+    <?php if ($isEmbeddedEditor): ?>
+    body { min-height: 0; background: transparent; }
+    .admin-header, #museumPageTransition { display: none !important; }
+    .museum-intro-admin { max-width: none !important; padding-top: .75rem !important; padding-bottom: .75rem !important; }
+    <?php endif; ?>
     .museum-intro-admin {
         max-width: 1180px;
     }
@@ -287,4 +293,21 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
         </div>
     </form>
 </main>
+<?php if ($isEmbeddedEditor): ?>
+<script>
+(() => {
+    const reportHeight = () => {
+        window.parent.postMessage({
+            type: 'museum-intro-editor-height',
+            height: document.documentElement.scrollHeight
+        }, window.location.origin);
+    };
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(reportHeight).observe(document.documentElement);
+    }
+    window.addEventListener('load', reportHeight, { once: true });
+    reportHeight();
+})();
+</script>
+<?php endif; ?>
 <?php admin_page_end(); ?>

@@ -1,8 +1,9 @@
-# Website Bảo tàng Văn hóa Dân tộc Khmer
+# Website quản lý Bảo tàng Văn hóa Dân tộc Khmer
 
-Website giới thiệu Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long, cung cấp
-thông tin hiện vật và sự kiện, hỗ trợ đăng ký tham quan, đánh giá trải nghiệm
-và quản trị nội dung bảo tàng.
+Website phục vụ giới thiệu và quản lý hoạt động của Bảo tàng Văn hóa Dân tộc
+Khmer tỉnh Vĩnh Long. Hệ thống cung cấp thông tin về bảo tàng, hiện vật và sự
+kiện; hỗ trợ đăng ký tham quan, đánh giá trải nghiệm và quản lý nội dung qua
+trang quản trị.
 
 ## Chức năng
 
@@ -27,7 +28,8 @@ và quản trị nội dung bảo tàng.
 - Đăng nhập, đổi mật khẩu, quản lý hồ sơ và khôi phục mật khẩu.
 - Quản lý hiện vật, tình trạng bảo quản, hình ảnh, mã QR và nội dung sự kiện.
 - Quản lý banner trang chủ, ảnh/nội dung giới thiệu, thuyết minh và thông tin
-  chân trang.
+  chân trang; chỉnh sửa ảnh và thuyết minh ngay tại mục giới thiệu trên trang
+  tổng quan quản trị.
 - Xem, phân công và cập nhật trạng thái đăng ký tham quan.
 - Quản lý đánh giá, câu trả lời khảo sát và câu hỏi khảo sát.
 - Xem thống kê khách truy cập theo ngày và quản lý các nội dung trang web.
@@ -176,7 +178,10 @@ chạy trên môi trường thật.
 - `includes/`: header/footer, xác thực, ngôn ngữ và các thành phần dùng chung.
 - `config/`: kết nối database và cấu hình email; các tệp `*.local.php` chỉ dành
   cho môi trường cá nhân.
-- `database.sql` và `database_migration_*.sql`: schema mẫu và migration.
+- `icons/`: biểu tượng website trên tab trình duyệt.
+- `database.sql`: schema và dữ liệu bảo tàng dùng khi tạo database mới.
+- `database_migration_visit_registrations.sql`,
+  `database_migration_remove_public_accounts.sql`: cập nhật database cũ.
 - `images/`, `uploads/`: ảnh/video cần sao lưu cùng database khi di chuyển hệ thống.
 - `phpmailer/`, `khung/`: thư viện và tài nguyên đi kèm.
 

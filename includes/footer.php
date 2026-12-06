@@ -52,6 +52,7 @@ if (filter_var($footerSettings['map_url'], FILTER_VALIDATE_URL)) {
     }
 }
 ?>
+    </div>
     <footer class="<?= !empty($isAdminDashboard) ? 'admin-site-footer' : '' ?>" style="padding: 20px 0 15px;">
         <!-- CSS tinh chỉnh chiều ngang footer rộng đều và cân đối hơn -->
         <style>
@@ -535,7 +536,7 @@ if (filter_var($footerSettings['map_url'], FILTER_VALIDATE_URL)) {
     <?php if (empty($isAdminDashboard)): ?>
     <script src="includes/artifact-tiktok-share.js" defer></script>
     <?php endif; ?>
-    <script src="<?= !empty($isAdminDashboard) ? '../includes/page-transition.js' : 'includes/page-transition.js' ?>"
+    <script src="<?= !empty($isAdminDashboard) ? '../includes/page-transition.js' : 'includes/page-transition.js' ?>?v=<?= (int) filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'page-transition.js') ?>"
             data-icon-src="<?= !empty($isAdminDashboard) ? '../images/khmer-lotus.svg' : 'images/khmer-lotus.svg' ?>"
             data-label="Đang chuyển trang..." defer></script>
     <script src="<?= !empty($isAdminDashboard) ? '../includes/language.js' : 'includes/language.js' ?>?v=<?= (int) filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'language.js') ?>" defer></script>

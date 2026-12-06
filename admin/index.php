@@ -319,6 +319,9 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản trị - Bảo tàng Khmer</title>
+    <link rel="manifest" href="../manifest.json">
+    <link rel="apple-touch-icon" href="../icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -582,6 +585,14 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         .intro-preview-caption { margin-top: .75rem; color: #756b58; font-size: .9rem; font-style: italic; }
         .intro-preview-edit { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
         .intro-preview-edit .btn { border-radius: 999px; }
+        .museum-intro-editor-frame {
+            display: block;
+            width: 100%;
+            min-height: 600px;
+            border: 0;
+            border-radius: 16px;
+            background: #f8f5ee;
+        }
         .dashboard-quick-links {
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -978,7 +989,6 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             <summary class="dashboard-disclosure-summary">
                 <div>
                     <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
-                        <i class="fas fa-chart-line me-2 text-warning" aria-hidden="true"></i>
                         <span data-machine-translate>Lượt truy cập website</span>
                     </h2>
                 </div>
@@ -1054,8 +1064,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                 <details id="buildingConditionPanel" class="dashboard-disclosure">
                     <summary class="dashboard-disclosure-summary">
                         <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
-                            <i class="fas fa-building-circle-exclamation text-warning me-2" aria-hidden="true"></i>
-                            <span data-machine-translate>Tình trạng công trình bảo tàng</span>
+                            <span data-machine-translate>Tình trạng bảo tàng</span>
                         </h2>
                         <span class="dashboard-disclosure-toggle" aria-hidden="true">
                             <i class="fas fa-plus"></i><i class="fas fa-minus"></i>
@@ -1129,7 +1138,6 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             <details id="museumIntroPreview" class="dashboard-disclosure">
                 <summary class="dashboard-disclosure-summary">
                     <h2 class="h4 fw-bold dashboard-disclosure-summary-title">
-                        <i class="fas fa-landmark me-2 text-warning" aria-hidden="true"></i>
                         <span data-machine-translate>Giới thiệu bảo tàng</span>
                     </h2>
                     <span class="dashboard-disclosure-toggle" aria-hidden="true">
@@ -1137,30 +1145,29 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     </span>
                 </summary>
                 <div class="dashboard-intro-preview-body">
-                    <div class="intro-preview-edit">
-                        <a href="museum_intro.php" class="btn btn-gold btn-sm">
-                            <i class="fas fa-pen-to-square me-1"></i><span data-machine-translate>Chỉnh sửa giới thiệu</span>
-                        </a>
-                    </div>
-                    <div class="intro-preview-surface">
-                        <figure class="intro-preview-figure">
-                            <?php $introImage = admin_image_src($museumIntro['intro_image'], 'museum-intro'); ?>
-                            <?php if ($introImage): ?>
-                                <img class="intro-preview-image" src="<?= htmlspecialchars($introImage, ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?>">
-                            <?php else: ?>
-                                <div class="intro-preview-image d-flex align-items-center justify-content-center text-white"
-                                     style="background:linear-gradient(135deg,#6b5215,#c8961e)">
-                                    <i class="fas fa-landmark fa-3x opacity-50"></i>
-                                </div>
-                            <?php endif; ?>
-                            <figcaption class="intro-preview-caption" data-machine-translate><?= htmlspecialchars($museumIntro['intro_image_caption'], ENT_QUOTES, 'UTF-8') ?></figcaption>
-                        </figure>
-                    </div>
+                    <iframe id="museumIntroEditorFrame"
+                            class="museum-intro-editor-frame"
+                            src="museum_intro.php?embed=1"
+                            title="Chỉnh sửa ảnh và thuyết minh bảo tàng"
+                            data-machine-translate-attribute="title"></iframe>
                 </div>
             </details>
         </section>
+        <script>
+        (() => {
+            const editorFrame = document.getElementById('museumIntroEditorFrame');
+            if (!editorFrame) return;
 
+            window.addEventListener('message', event => {
+                if (event.origin !== window.location.origin || event.source !== editorFrame.contentWindow
+                    || !event.data || event.data.type !== 'museum-intro-editor-height'
+                    || !Number.isFinite(event.data.height)) {
+                    return;
+                }
+                editorFrame.style.height = Math.max(600, Math.ceil(event.data.height)) + 'px';
+            });
+        })();
+        </script>
     </main>
 <?php
 $isAdminDashboard = true;

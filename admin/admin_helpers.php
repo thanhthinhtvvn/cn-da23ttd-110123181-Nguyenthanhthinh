@@ -183,6 +183,9 @@ function admin_page_start(string $title): void
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= $safeTitle ?> - Quản trị bảo tàng</title>
+        <link rel="manifest" href="../manifest.json">
+        <link rel="apple-touch-icon" href="../icons/icon-192.png">
+        <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
         <link rel="stylesheet" href="../includes/page-transition.css">
@@ -201,7 +204,7 @@ function admin_page_start(string $title): void
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <a href="index.php" class="btn btn-sm btn-outline-light">
-                        <i class="fas fa-arrow-left me-1"></i><span data-machine-translate>Quay lại quản trị</span>
+                        <span data-machine-translate>Quay lại</span>
                     </a>
                     <div class="dropdown">
                         <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
