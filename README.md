@@ -150,7 +150,7 @@ có trên hosting.
 
 ### Quan hệ giữa các bảng
 
-Trong ảnh chụp, các quan hệ hiện có gồm:
+Sơ đồ phpMyAdmin trên hosting sau khi cập nhật xác nhận các quan hệ sau:
 
 - `admin_password_reset_codes.admin_id` → `admins.id` (tối đa một bản ghi mã
   cho mỗi quản trị viên; xóa quản trị viên thì mã bị xóa theo).
@@ -161,16 +161,19 @@ Trong ảnh chụp, các quan hệ hiện có gồm:
   `admin_id` chuyển thành `NULL`).
 - `event_images.event_id` → `events.id` (xóa sự kiện thì các bản ghi ảnh thư
   viện của sự kiện đó cũng được xóa).
+- `survey_answers.review_id` → `reviews.id`
+  (`ON DELETE CASCADE`, `ON UPDATE CASCADE`): câu trả lời khảo sát thuộc về
+  một đánh giá; xóa đánh giá thì các câu trả lời liên quan bị xóa.
+- `survey_answers.question_id` → `survey_questions.id`
+  (`ON DELETE CASCADE`, `ON UPDATE CASCADE`): xóa câu hỏi thì các câu trả lời
+  cho câu hỏi đó bị xóa.
+- `visit_registrations.assigned_admin_id` → `admins.id`
+  (`ON DELETE SET NULL`, `ON UPDATE CASCADE`): xóa admin thì đăng ký tham quan
+  vẫn được giữ, nhưng trường phân công được đặt thành `NULL`.
 
-Sơ đồ ảnh chụp chưa thể hiện ba khóa ngoại dưới đây. Migration
-[`database_migration_relationships.sql`](./database_migration_relationships.sql)
-bổ sung chúng để bảo đảm toàn vẹn dữ liệu:
-
-- `survey_answers.review_id` → `reviews.id` và
-  `survey_answers.question_id` → `survey_questions.id` (xóa đánh giá hoặc câu
-  hỏi thì các câu trả lời liên quan cũng bị xóa).
-- `visit_registrations.assigned_admin_id` → `admins.id` (xóa admin thì đăng ký
-  vẫn được giữ, trường phân công chuyển thành `NULL`).
+Ba quan hệ trên đã được thêm bằng migration và được xác nhận trên sơ đồ
+phpMyAdmin sau khi chạy thành công. Trước khi thêm khóa ngoại, cả ba truy vấn
+kiểm tra dữ liệu mồ côi đều trả về `0`.
 
 `media.table` là nhãn phân loại nội dung, không phải khóa ngoại.
 `site_settings` là bảng khóa–giá trị độc lập. `site_visitor_daily` dùng khóa
@@ -189,9 +192,12 @@ ghép `(visit_date, visitor_hash)` và không liên kết tới tài khoản kh�
   chạy. Website cũng tự tạo bảng này khi kết nối nếu tài khoản database có quyền
   tạo bảng.
 - [`database_migration_relationships.sql`](./database_migration_relationships.sql)
-  bổ sung khóa ngoại cho câu trả lời khảo sát và admin được phân công. Sao lưu
-  database trước khi chạy; xác nhận ba truy vấn kiểm tra orphan trong tệp đều
-  trả về `0`. Không xóa dữ liệu mồ côi nếu chưa xác định được cách xử lý.
+  bổ sung khóa ngoại cho câu trả lời khảo sát và admin được phân công. Migration
+  này đã chạy thành công trên database hosting hiện tại; không chạy lại trên
+  database đó. Khi nâng cấp một database khác, hãy sao lưu trước, chạy riêng ba
+  truy vấn kiểm tra trong tệp và chỉ thêm khóa ngoại khi cả ba kết quả đều là
+  `0` và các khóa tương ứng chưa tồn tại. Các câu `SELECT` không tự dừng những
+  câu `ALTER TABLE` phía sau, vì vậy không chạy toàn bộ tệp trước khi kiểm tra.
 - [`database_migration_mobile_api.sql`](./database_migration_mobile_api.sql)
   tạo ba bảng bảo vệ API; chỉ chạy nếu triển khai các chức năng API cần những
   bảng này.
