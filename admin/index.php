@@ -340,7 +340,12 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             color: #302817;
             font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
         }
-        .admin-nav { background: var(--gold); }
+        .admin-nav {
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            background: var(--gold);
+        }
         .admin-nav .nav-link, .admin-nav .navbar-brand { color: #fff; }
         .admin-hero .carousel-bg {
             height: clamp(520px, 80vh, 760px);
