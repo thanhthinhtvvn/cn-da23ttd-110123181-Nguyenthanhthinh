@@ -29,6 +29,8 @@ nội dung qua trang quản trị.
 
 - Đăng nhập, đổi mật khẩu, quản lý hồ sơ và khôi phục mật khẩu.
 - Quản lý hiện vật, tình trạng bảo quản, hình ảnh, mã QR và nội dung sự kiện.
+- Quản lý ảnh thư viện cho sự kiện; ảnh đại diện hiện có vẫn được giữ và ảnh
+  bổ sung hiển thị trong carousel chi tiết sự kiện.
 - Quản lý banner trang chủ, ảnh không gian bảo tàng, thuyết minh, ảnh panorama
   tham quan ảo 360° và thông tin chân trang ngay trên trang quản trị.
 - Tải nhiều ảnh không gian bảo tàng cùng lúc; ảnh được hiển thị thành từng
@@ -105,13 +107,18 @@ sẻ tệp này hoặc thông tin SMTP lên GitHub.
 ### Cách hoạt động
 
 - [`database.sql`](./database.sql) là schema đầy đủ để cài mới và dữ liệu mẫu
-  công khai, gồm các bảng giới hạn API. Tệp không chứa tài khoản quản trị, đánh
-  giá cá nhân, đăng ký tham quan hay mã định danh khách truy cập.
+  công khai. Tệp không chứa tài khoản quản trị, đánh giá cá nhân, đăng ký tham
+  quan hay mã định danh khách truy cập.
+- Ảnh chụp hosting hiện có 13 bảng. Ba bảng `admin_api_tokens`,
+  `admin_api_login_attempts` và `api_public_rate_limits` có trong schema cài mới
+  nhưng không có trong ảnh chụp; chúng chỉ cần khi triển khai các chức năng API
+  tương ứng.
 - `config/db.php` đọc cấu hình kết nối từ biến môi trường, có thể ghi đè bằng
   `config/db.local.php`, thiết lập charset `utf8mb4` và múi giờ `+07:00`.
 - Khi kết nối, website có thể tự bổ sung một số bảng/cột cho tính năng khảo
-  sát, thống kê truy cập và tương thích database cũ. Hãy sao lưu trước khi
-  nâng cấp database đang sử dụng.
+  sát, thống kê truy cập, ảnh sự kiện và tương thích database cũ. Việc tự tạo
+  bảng không tự bổ sung khóa ngoại vào bảng đã tồn tại; hãy sao lưu trước khi
+  chạy migration nâng cấp.
 - Ảnh/video được lưu thành tệp trong `images/` hoặc `uploads/`; database lưu
   đường dẫn hoặc URL tham chiếu đến các tệp này.
 - Dữ liệu đánh giá, đăng ký, tài khoản và tệp do người dùng tải lên là dữ liệu
@@ -119,30 +126,32 @@ sẻ tệp này hoặc thông tin SMTP lên GitHub.
 
 ### Các bảng chính
 
+Danh sách dưới đây khớp với 13 bảng trong ảnh chụp phpMyAdmin:
+
 | Bảng | Mục đích |
 | --- | --- |
 | `admins` | Tài khoản quản trị; mật khẩu được lưu dưới dạng hash. |
 | `admin_password_reset_codes` | Mã xác minh khôi phục mật khẩu, thời hạn và số lần thử. |
 | `admin_password_resets` | Token khôi phục mật khẩu đã băm và thời hạn sử dụng. |
-| `admin_api_tokens` | Token API quản trị đã băm, thời hạn và lần sử dụng gần nhất. |
-| `admin_api_login_attempts` | Lịch sử thử đăng nhập API với địa chỉ IP và tên đăng nhập đã băm. |
-| `api_public_rate_limits` | Bộ đếm giới hạn tần suất API công khai theo IP đã băm và endpoint. |
 | `artifacts` | Hiện vật, mô tả, ảnh và tình trạng bảo quản. |
-| `events` | Sự kiện, mô tả, ảnh và thời gian diễn ra. |
+| `events` | Sự kiện, mô tả, ảnh đại diện và thời gian diễn ra. |
+| `event_images` | Ảnh bổ sung và thứ tự hiển thị trong từng sự kiện. |
 | `media` | Banner và media khác; `table` phân loại loại nội dung, `url` lưu đường dẫn. |
 | `site_settings` | Cài đặt dạng khóa–giá trị: giới thiệu, liên hệ, chân trang, thuyết minh, v.v. |
-| `visit_registrations` | Thông tin đăng ký tham quan, lịch, quy mô đoàn và trạng thái phân công. |
+| `visit_registrations` | Đăng ký tham quan, lịch, quy mô đoàn và admin được phân công. |
 | `reviews` | Đánh giá, xếp hạng, thông tin khách và các trường khảo sát cũ/tổng hợp. |
 | `survey_questions` | Câu hỏi khảo sát và bốn lựa chọn trả lời. |
 | `survey_answers` | Lựa chọn của khách cho từng câu hỏi trong một đánh giá. |
 | `site_visitor_daily` | Số lượt xem theo ngày và mã khách đã băm; khóa chính gồm ngày và mã băm. |
 
+Schema `database.sql` cho cài đặt mới có thêm ba bảng API nêu trên, tổng cộng 16
+bảng. Nếu không triển khai API quản trị/mobile, ba bảng này không bắt buộc phải
+có trên hosting.
+
 ### Quan hệ giữa các bảng
 
-Các khóa ngoại được khai báo trực tiếp trong schema:
+Sơ đồ phpMyAdmin trên hosting sau khi cập nhật xác nhận các quan hệ sau:
 
-- `admin_api_tokens.admin_id` → `admins.id` (xóa quản trị viên thì token API
-  của tài khoản đó bị xóa theo).
 - `admin_password_reset_codes.admin_id` → `admins.id` (tối đa một bản ghi mã
   cho mỗi quản trị viên; xóa quản trị viên thì mã bị xóa theo).
 - `admin_password_resets.admin_id` → `admins.id` (xóa quản trị viên thì token
@@ -150,17 +159,25 @@ Các khóa ngoại được khai báo trực tiếp trong schema:
 - `artifacts.admin_id` → `admins.id` và `events.admin_id` → `admins.id`
   (quản trị viên tạo nội dung; khi xóa quản trị viên, nội dung được giữ và
   `admin_id` chuyển thành `NULL`).
+- `event_images.event_id` → `events.id` (xóa sự kiện thì các bản ghi ảnh thư
+  viện của sự kiện đó cũng được xóa).
+- `survey_answers.review_id` → `reviews.id`
+  (`ON DELETE CASCADE`, `ON UPDATE CASCADE`): câu trả lời khảo sát thuộc về
+  một đánh giá; xóa đánh giá thì các câu trả lời liên quan bị xóa.
+- `survey_answers.question_id` → `survey_questions.id`
+  (`ON DELETE CASCADE`, `ON UPDATE CASCADE`): xóa câu hỏi thì các câu trả lời
+  cho câu hỏi đó bị xóa.
+- `visit_registrations.assigned_admin_id` → `admins.id`
+  (`ON DELETE SET NULL`, `ON UPDATE CASCADE`): xóa admin thì đăng ký tham quan
+  vẫn được giữ, nhưng trường phân công được đặt thành `NULL`.
 
-Một số liên kết được website quản lý theo ID nhưng **không có khóa ngoại trong
-schema hiện tại**:
+Ba quan hệ trên đã được thêm bằng migration và được xác nhận trên sơ đồ
+phpMyAdmin sau khi chạy thành công. Trước khi thêm khóa ngoại, cả ba truy vấn
+kiểm tra dữ liệu mồ côi đều trả về `0`.
 
-- `visit_registrations.assigned_admin_id` liên kết logic với `admins.id`.
-- `survey_answers.review_id` liên kết logic với `reviews.id`.
-- `survey_answers.question_id` liên kết logic với `survey_questions.id`.
-- `media.table` là nhãn phân loại nội dung, không phải khóa ngoại.
-
+`media.table` là nhãn phân loại nội dung, không phải khóa ngoại.
 `site_settings` là bảng khóa–giá trị độc lập. `site_visitor_daily` dùng khóa
-ghép `(visit_date, visitor_hash)` và không lưu quan hệ tới tài khoản khách.
+ghép `(visit_date, visitor_hash)` và không liên kết tới tài khoản khách.
 
 ### Cập nhật database hiện có
 
@@ -170,6 +187,20 @@ ghép `(visit_date, visitor_hash)` và không lưu quan hệ tới tài khoản 
   cập nhật email tùy chọn và cờ thông báo trên database cũ.
 - [`database_migration_remove_public_accounts.sql`](./database_migration_remove_public_accounts.sql)
   xóa các bảng tài khoản khách cũ; chỉ chạy khi đã xác nhận muốn loại bỏ chúng.
+- [`database_migration_event_images.sql`](./database_migration_event_images.sql)
+  tạo bảng ảnh thư viện cho sự kiện; trên database đang dùng, sao lưu trước khi
+  chạy. Website cũng tự tạo bảng này khi kết nối nếu tài khoản database có quyền
+  tạo bảng.
+- [`database_migration_relationships.sql`](./database_migration_relationships.sql)
+  bổ sung khóa ngoại cho câu trả lời khảo sát và admin được phân công. Migration
+  này đã chạy thành công trên database hosting hiện tại; không chạy lại trên
+  database đó. Khi nâng cấp một database khác, hãy sao lưu trước, chạy riêng ba
+  truy vấn kiểm tra trong tệp và chỉ thêm khóa ngoại khi cả ba kết quả đều là
+  `0` và các khóa tương ứng chưa tồn tại. Các câu `SELECT` không tự dừng những
+  câu `ALTER TABLE` phía sau, vì vậy không chạy toàn bộ tệp trước khi kiểm tra.
+- [`database_migration_mobile_api.sql`](./database_migration_mobile_api.sql)
+  tạo ba bảng bảo vệ API; chỉ chạy nếu triển khai các chức năng API cần những
+  bảng này.
 
 Đọc chú thích trong từng tệp SQL và xác nhận đúng phiên bản database trước khi
 chạy trên môi trường thật.

@@ -131,6 +131,36 @@ if ($eventResults) {
 } else {
     error_log('Homepage featured events query failed: ' . $conn->error);
 }
+$featuredEventGalleryImages = [];
+$featuredEventGalleryError = '';
+foreach ($featuredEvents as $featuredEvent) {
+    $featuredEventId = (int) $featuredEvent['id'];
+    $featuredEventGalleryImages[$featuredEventId] = [];
+    $featuredImage = event_image_src($featuredEvent['image'] ?? '');
+    if ($featuredImage !== null) {
+        $featuredEventGalleryImages[$featuredEventId][] = $featuredImage;
+    }
+}
+if (count($featuredEventGalleryImages) > 0) {
+    $eventIds = implode(',', array_map('intval', array_keys($featuredEventGalleryImages)));
+    $eventGalleryResult = $conn->query(
+        'SELECT event_id, image FROM event_images WHERE event_id IN (' . $eventIds . ')
+         ORDER BY sort_order ASC, id ASC'
+    );
+    if (!$eventGalleryResult) {
+        error_log('Homepage event gallery query failed: ' . $conn->error);
+        $featuredEventGalleryError = 'Không thể tải toàn bộ ảnh sự kiện lúc này.';
+    } else {
+        while ($galleryImage = $eventGalleryResult->fetch_assoc()) {
+            $eventId = (int) $galleryImage['event_id'];
+            $galleryImageSrc = event_image_src($galleryImage['image'] ?? '');
+            if ($galleryImageSrc !== null
+                && !in_array($galleryImageSrc, $featuredEventGalleryImages[$eventId], true)) {
+                $featuredEventGalleryImages[$eventId][] = $galleryImageSrc;
+            }
+        }
+    }
+}
 
 // Hiện vật nổi bật
 $featuredArtifactQueryError = '';
@@ -1602,6 +1632,25 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         padding: 1.25rem;
         background: #f7f1df;
     }
+    .featured-event-gallery {
+        width: 100%;
+    }
+    .featured-event-gallery .carousel-indicators {
+        gap: .35rem;
+        margin-bottom: .75rem;
+    }
+    .featured-event-gallery .carousel-indicators [data-bs-target] {
+        width: .55rem;
+        height: .55rem;
+        margin: 0;
+        border: 0;
+        border-radius: 50%;
+        background-color: #fff;
+        opacity: .65;
+    }
+    .featured-event-gallery .carousel-indicators .active {
+        opacity: 1;
+    }
     .featured-event-modal-image {
         display: block;
         width: 100%;
@@ -1610,6 +1659,25 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         border-radius: .6rem;
         transform-style: preserve-3d;
         backface-visibility: hidden;
+    }
+    .featured-event-gallery-control-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        background-color: rgba(48, 40, 23, .62);
+        background-size: 45%;
+    }
+    .featured-event-gallery-counter {
+        position: absolute;
+        z-index: 2;
+        right: .8rem;
+        bottom: .8rem;
+        padding: .3rem .65rem;
+        border-radius: 999px;
+        background: rgba(48, 40, 23, .72);
+        color: #fff;
+        font-size: .85rem;
+        line-height: 1.2;
     }
     .featured-event-image-fallback {
         color: rgba(160, 112, 16, .45);
@@ -2279,9 +2347,15 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         <div class="row g-4 align-items-start">
             <div class="col-12">
         <div class="row featured-events-grid">
+            <?php if ($featuredEventGalleryError !== ''): ?>
+                <div class="col-12">
+                    <div class="alert alert-warning" role="status" data-machine-translate><?= htmlspecialchars($featuredEventGalleryError, ENT_QUOTES, 'UTF-8') ?></div>
+                </div>
+            <?php endif; ?>
             <?php if (count($featuredEvents) > 0): ?>
                 <?php foreach ($featuredEvents as $event): ?>
-                <?php $event_image = event_image_src($event['image'] ?? ''); ?>
+                <?php $eventGallery = $featuredEventGalleryImages[(int) $event['id']] ?? []; ?>
+                <?php $event_image = $eventGallery[0] ?? null; ?>
                 <?php $event_description = event_description_without_time($event['description'] ?? null); ?>
                 <?php
                     $featuredStart = !empty($event['start_at']) ? strtotime($event['start_at']) : false;
@@ -2351,11 +2425,47 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                                         </div>
                                     </section>
                                     <div class="featured-event-detail-visual">
-                                <?php if ($event_image !== null): ?>
-                                        <img src="<?= htmlspecialchars($event_image, ENT_QUOTES, 'UTF-8') ?>"
-                                             alt="<?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>"
-                                             data-machine-translate-attribute="alt"
-                                             class="featured-event-modal-image">
+                                <?php if (count($eventGallery) > 0): ?>
+                                        <div id="featuredEventGallery<?= (int) $event['id'] ?>" class="carousel slide featured-event-gallery">
+                                            <div class="carousel-inner">
+                                                <?php foreach ($eventGallery as $galleryIndex => $galleryImageSrc): ?>
+                                                    <div class="carousel-item <?= $galleryIndex === 0 ? 'active' : '' ?>">
+                                                        <img src="<?= htmlspecialchars($galleryImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                                             alt="<?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?>"
+                                                             data-machine-translate-attribute="alt"
+                                                             class="featured-event-modal-image">
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                            <?php if (count($eventGallery) > 1): ?>
+                                                <div class="carousel-indicators">
+                                                    <?php foreach ($eventGallery as $galleryIndex => $galleryImageSrc): ?>
+                                                        <button type="button"
+                                                                data-bs-target="#featuredEventGallery<?= (int) $event['id'] ?>"
+                                                                data-bs-slide-to="<?= $galleryIndex ?>"
+                                                                class="<?= $galleryIndex === 0 ? 'active' : '' ?>"
+                                                                <?= $galleryIndex === 0 ? 'aria-current="true"' : '' ?>
+                                                                aria-label="Ảnh <?= $galleryIndex + 1 ?>"
+                                                                data-machine-translate-attribute="aria-label"></button>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                                <button class="carousel-control-prev" type="button"
+                                                        data-bs-target="#featuredEventGallery<?= (int) $event['id'] ?>" data-bs-slide="prev"
+                                                        aria-label="Ảnh trước" data-machine-translate-attribute="aria-label">
+                                                    <span class="carousel-control-prev-icon featured-event-gallery-control-icon" aria-hidden="true"></span>
+                                                    <span class="visually-hidden">Ảnh trước</span>
+                                                </button>
+                                                <button class="carousel-control-next" type="button"
+                                                        data-bs-target="#featuredEventGallery<?= (int) $event['id'] ?>" data-bs-slide="next"
+                                                        aria-label="Ảnh tiếp theo" data-machine-translate-attribute="aria-label">
+                                                    <span class="carousel-control-next-icon featured-event-gallery-control-icon" aria-hidden="true"></span>
+                                                    <span class="visually-hidden">Ảnh tiếp theo</span>
+                                                </button>
+                                                <span class="featured-event-gallery-counter" aria-live="polite">
+                                                    <span data-gallery-current>1</span> / <?= count($eventGallery) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
                                 <?php else: ?>
                                         <i class="fas fa-calendar-star featured-event-image-fallback" aria-hidden="true"></i>
                                 <?php endif; ?>
@@ -2399,6 +2509,14 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
             const dateActive = document.getElementById('featuredEventDateActive');
             if (dateActive) dateActive.value = '0';
             filter.form.submit();
+        });
+    });
+
+    document.querySelectorAll('.featured-event-gallery').forEach((gallery) => {
+        const currentImage = gallery.querySelector('[data-gallery-current]');
+        if (!currentImage) return;
+        gallery.addEventListener('slide.bs.carousel', (event) => {
+            currentImage.textContent = String(event.to + 1);
         });
     });
 })();

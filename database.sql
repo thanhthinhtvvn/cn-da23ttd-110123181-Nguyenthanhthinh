@@ -1,4 +1,4 @@
--- Official schema for the Khmer museum website.
+-- Complete schema for the Khmer museum website and its API.
 -- Schema plus public museum seed content; no personal records or account credentials.
 -- Import into an empty MySQL/MariaDB database.
 -- Select or create the target database in the hosting control panel first.
@@ -44,6 +44,39 @@ CREATE TABLE `admin_password_resets` (
     FOREIGN KEY (`admin_id`) REFERENCES `admins` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `admin_api_tokens` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `admin_id` int(11) NOT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `credential_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `last_used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admin_api_tokens_hash` (`token_hash`),
+  KEY `idx_admin_api_tokens_admin_expiry` (`admin_id`, `expires_at`),
+  CONSTRAINT `fk_admin_api_tokens_admin`
+    FOREIGN KEY (`admin_id`) REFERENCES `admins` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `admin_api_login_attempts` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `ip_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `username_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `attempted_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_admin_api_login_attempts_pair_time` (`ip_hash`, `username_hash`, `attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `api_public_rate_limits` (
+  `ip_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `endpoint` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `window_started_at` datetime NOT NULL,
+  `request_count` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ip_hash`, `endpoint`),
+  KEY `idx_api_public_rate_limits_window` (`window_started_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `artifacts` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(200) NOT NULL,
@@ -72,6 +105,18 @@ CREATE TABLE `events` (
   KEY `fk_event_admin` (`admin_id`),
   CONSTRAINT `fk_event_admin`
     FOREIGN KEY (`admin_id`) REFERENCES `admins` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `event_images` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `event_id` int(11) NOT NULL,
+  `image` varchar(255) NOT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_at` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_event_images_event_order` (`event_id`, `sort_order`, `id`),
+  CONSTRAINT `fk_event_images_event`
+    FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `media` (
@@ -107,7 +152,10 @@ CREATE TABLE `visit_registrations` (
   UNIQUE KEY `uq_visit_registrations_email_slot` (`email`, `visit_date`, `visit_time`),
   UNIQUE KEY `uq_visit_registrations_phone_slot` (`phone`, `visit_date`, `visit_time`),
   KEY `idx_visit_registrations_created_at` (`created_at`),
-  KEY `idx_visit_registrations_visit_date` (`visit_date`)
+  KEY `idx_visit_registrations_visit_date` (`visit_date`),
+  KEY `idx_visit_registrations_assigned_admin` (`assigned_admin_id`),
+  CONSTRAINT `fk_visit_registrations_assigned_admin`
+    FOREIGN KEY (`assigned_admin_id`) REFERENCES `admins` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `reviews` (
@@ -147,7 +195,11 @@ CREATE TABLE `survey_answers` (
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_survey_answer` (`review_id`, `question_id`),
-  KEY `idx_survey_answers_question` (`question_id`)
+  KEY `idx_survey_answers_question` (`question_id`),
+  CONSTRAINT `fk_survey_answers_review`
+    FOREIGN KEY (`review_id`) REFERENCES `reviews` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_survey_answers_question`
+    FOREIGN KEY (`question_id`) REFERENCES `survey_questions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `site_visitor_daily` (
@@ -302,6 +354,10 @@ INSERT INTO `site_settings` (`setting_key`, `setting_value`) VALUES ('youtube_ur
 INSERT INTO `survey_questions` (`id`, `question`, `option_a`, `option_b`, `option_c`, `option_d`, `is_active`, `sort_order`, `created_at`) VALUES (1,'Khu trưng bày có sạch sẽ và thoáng mát không?','Rất hài lòng','Hài lòng','Cần cải thiện','Không hài lòng',1,1,'2026-12-03 17:14:22');
 INSERT INTO `survey_questions` (`id`, `question`, `option_a`, `option_b`, `option_c`, `option_d`, `is_active`, `sort_order`, `created_at`) VALUES (2,'Thái độ và sự hỗ trợ của nhân viên như thế nào?','Rất thân thiện','Thân thiện','Trung bình','Cần cải thiện',1,2,'2026-12-03 17:14:22');
 INSERT INTO `survey_questions` (`id`, `question`, `option_a`, `option_b`, `option_c`, `option_d`, `is_active`, `sort_order`, `created_at`) VALUES (3,'Bạn đánh giá trải nghiệm tham quan tổng thể thế nào?','Rất thú vị','Thú vị','Bình thường','Cần cải thiện',1,3,'2026-12-03 17:14:22');
+
+-- Public seed data has no admin accounts; remove references to nonexistent admin IDs.
+UPDATE `artifacts` SET `admin_id` = NULL WHERE `admin_id` IS NOT NULL;
+UPDATE `events` SET `admin_id` = NULL WHERE `admin_id` IS NOT NULL;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
