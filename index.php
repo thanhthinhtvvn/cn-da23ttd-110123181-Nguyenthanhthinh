@@ -492,8 +492,19 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         .museum-homepage .navbar-custom .nav-link {
             color: #fff !important;
         }
+        .museum-homepage .navbar-custom .nav-link:hover,
+        .museum-homepage .navbar-custom .nav-link:focus-visible,
+        .museum-homepage .navbar-custom .nav-link:active,
+        .museum-homepage .navbar-custom .nav-link.is-active {
+            color: #212529 !important;
+            background: #fff !important;
+            text-shadow: none;
+        }
         .museum-homepage .navbar-custom .nav-link.is-active::after {
             display: block;
+            right: 20px;
+            bottom: 0;
+            left: 20px;
         }
     }
     @media (max-width: 991.98px) {

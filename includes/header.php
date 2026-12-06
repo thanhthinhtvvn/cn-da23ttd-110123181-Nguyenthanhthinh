@@ -192,14 +192,23 @@ if (isset($conn) && $conn instanceof mysqli) {
                 width: 100%;
             }
             .navbar-custom .nav-link {
+                display: block;
+                width: 100%;
                 padding: 11px 20px !important;
                 border-bottom: 1px solid #f0ead9;
                 font-size: 0.97rem;
                 color: #294631 !important;
+                text-align: left;
             }
-            .navbar-custom .nav-link:hover:not(.is-active) {
-                color: #80600f !important;
-                background: #fbfaf6;
+            .navbar-custom .nav-link:hover:not(.is-active),
+            .navbar-custom .nav-link:focus-visible:not(.is-active),
+            .navbar-custom .nav-link:active {
+                color: #212529 !important;
+                background: #fff !important;
+            }
+            .navbar-custom .nav-link.is-active {
+                color: #212529 !important;
+                background: #fff !important;
             }
             .navbar-custom .nav-link:not(.is-active)::after {
                 display: none;

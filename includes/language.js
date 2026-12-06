@@ -1670,18 +1670,27 @@
         }
         const captureButtonLabel = normalized.match(/^Chụp ảnh (\d+)\/4$/);
         if (captureButtonLabel) {
+            if (language === 'vi') {
+                return value;
+            }
             return language === 'en'
                 ? 'Take Photo ' + captureButtonLabel[1] + '/4'
                 : 'ថតរូប ' + captureButtonLabel[1] + '/4';
         }
         const retakeButtonLabel = normalized.match(/^Chụp lại ô (\d+)\/4$/);
         if (retakeButtonLabel) {
+            if (language === 'vi') {
+                return value;
+            }
             return language === 'en'
                 ? 'Retake Slot ' + retakeButtonLabel[1] + '/4'
                 : 'ថតប្រអប់រូបថត ' + retakeButtonLabel[1] + '/4 ឡើងវិញ';
         }
         const photoSlotLabel = normalized.match(/^Ô ảnh (\d+)$/);
         if (photoSlotLabel) {
+            if (language === 'vi') {
+                return value;
+            }
             return language === 'en'
                 ? 'Photo Slot ' + photoSlotLabel[1]
                 : 'ប្រអប់រូបថត ' + photoSlotLabel[1];
