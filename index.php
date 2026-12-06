@@ -686,33 +686,8 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                  role="region" aria-label="Không gian bảo tàng"
                  data-machine-translate-attribute="aria-label">
                 <div class="carousel-inner">
-                    <?php if ($museumSpaceImages !== []): ?>
-                        <?php foreach ($museumSpaceImages as $spaceImageIndex => $spaceImage): ?>
-                            <div class="carousel-item <?= $spaceImageIndex === 0 ? 'active' : '' ?>"
-                                 role="group" aria-roledescription="slide"
-                                 aria-label="Ảnh không gian <?= $spaceImageIndex + 1 ?>">
-                                <div class="museum-intro-gallery-item">
-                                <figure class="museum-intro-photo mb-0">
-                                    <img src="<?= htmlspecialchars($spaceImage['src'], ENT_QUOTES, 'UTF-8') ?>"
-                                         alt="<?= htmlspecialchars($spaceImage['caption'], ENT_QUOTES, 'UTF-8') ?>"
-                                         data-machine-translate-attribute="alt">
-                                </figure>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <div class="carousel-item active" role="group" aria-roledescription="slide"
-                             aria-label="Ảnh không gian bảo tàng">
-                            <div class="museum-intro-gallery-item">
-                                <div class="museum-intro-photo-placeholder" role="img" aria-label="Ảnh giới thiệu bảo tàng chưa được tải lên">
-                                    <i class="fas fa-image" aria-hidden="true"></i>
-                                    <span data-machine-translate>Ảnh giới thiệu bảo tàng chưa được tải lên</span>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endif; ?>
-                    <div class="carousel-item" role="group" aria-roledescription="slide"
-                         aria-label="Tham quan không gian bảo tàng">
+                    <div class="carousel-item active" role="group" aria-roledescription="slide"
+                         aria-label="Tham quan ảo 360 độ">
                         <div class="museum-intro-gallery-item">
                             <figure class="museum-history-photo museum-tour-card mb-0">
                                 <div id="museumTourVirtualPanel" class="museum-tour-visual">
@@ -752,6 +727,31 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
                             </figure>
                         </div>
                     </div>
+                    <?php if ($museumSpaceImages !== []): ?>
+                        <?php foreach ($museumSpaceImages as $spaceImageIndex => $spaceImage): ?>
+                            <div class="carousel-item"
+                                 role="group" aria-roledescription="slide"
+                                 aria-label="Ảnh không gian <?= $spaceImageIndex + 1 ?>">
+                                <div class="museum-intro-gallery-item">
+                                <figure class="museum-intro-photo mb-0">
+                                    <img src="<?= htmlspecialchars($spaceImage['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                         alt="<?= htmlspecialchars($spaceImage['caption'], ENT_QUOTES, 'UTF-8') ?>"
+                                         data-machine-translate-attribute="alt">
+                                </figure>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="carousel-item" role="group" aria-roledescription="slide"
+                             aria-label="Ảnh không gian bảo tàng">
+                            <div class="museum-intro-gallery-item">
+                                <div class="museum-intro-photo-placeholder" role="img" aria-label="Ảnh giới thiệu bảo tàng chưa được tải lên">
+                                    <i class="fas fa-image" aria-hidden="true"></i>
+                                    <span data-machine-translate>Ảnh giới thiệu bảo tàng chưa được tải lên</span>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="museum-spaces-slider">
@@ -1983,7 +1983,7 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
         position: absolute;
         inset: 0;
     }
-    .museum-tour-card {
+    .museum-history-photo.museum-tour-card {
         position: relative;
         height: auto;
         aspect-ratio: 16 / 9;
