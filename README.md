@@ -29,9 +29,8 @@ nội dung qua trang quản trị.
 
 - Đăng nhập, đổi mật khẩu, quản lý hồ sơ và khôi phục mật khẩu.
 - Quản lý hiện vật, tình trạng bảo quản, hình ảnh, mã QR và nội dung sự kiện.
-- Quản lý banner trang chủ, ảnh/nội dung giới thiệu, thuyết minh, ảnh panorama
-  tham quan ảo 360° và thông tin chân trang; chỉnh sửa ảnh và thuyết minh ngay
-  tại mục giới thiệu trên trang tổng quan quản trị.
+- Quản lý banner trang chủ, ảnh không gian bảo tàng, thuyết minh, ảnh panorama
+  tham quan ảo 360° và thông tin chân trang ngay trên trang quản trị.
 - Tải nhiều ảnh không gian bảo tàng cùng lúc; ảnh được hiển thị thành từng
   trang trong carousel ngang trên trang chủ.
 - Xem, phân công và cập nhật trạng thái đăng ký tham quan.

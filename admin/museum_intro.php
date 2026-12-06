@@ -16,8 +16,6 @@ $defaults = [
     'intro_eyebrow' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
     'intro_title' => 'Giới thiệu về bảo tàng',
     'intro_lead' => 'Nơi lưu giữ và giới thiệu những giá trị văn hóa đặc sắc của đồng bào Khmer.',
-    'intro_image' => 'images/slide1.jpg',
-    'intro_image_caption' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
     'history_image' => '',
     'intro_history_title' => 'Lịch sử hình thành và sứ mệnh',
     'intro_history_first' => 'Bảo tàng được hình thành với mong muốn gìn giữ, nghiên cứu và giới thiệu di sản văn hóa Khmer Nam Bộ, để những giá trị truyền thống được trân trọng và tiếp nối qua các thế hệ.',
@@ -65,11 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $transactionStarted = false;
     $uploadedSpaceImagePaths = [];
     try {
-        $uploadedImage = admin_upload_image('intro_image_file', 'museum-intro');
-        $imagePath = $uploadedImage === null
-            ? $settings['intro_image']
-            : 'uploads/museum-intro/' . $uploadedImage;
-
         $spaceImageUploads = $_FILES['museum_space_images'] ?? null;
         if ($spaceImageUploads !== null) {
             $uploadErrors = $spaceImageUploads['error'] ?? null;
@@ -130,7 +123,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $settingValues = [
-            'intro_image' => $imagePath,
             'intro_narration_mode' => $narrationMode,
         ];
         foreach ($audioLanguageLabels as $languageCode => $languageLabel) {
@@ -217,9 +209,6 @@ if (($_GET['msg'] ?? '') === 'saved') {
     $message = 'Đã lưu cài đặt ảnh và thuyết minh bảo tàng.';
 }
 
-$introImagePath = str_replace('\\', '/', trim((string) $settings['intro_image']));
-$hasIntroImage = preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(jpg|jpeg|png|gif|webp)$#i', $introImagePath)
-    && is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $introImagePath));
 $museumSpaceImages = [];
 if ($hasMediaTypeColumn) {
     $spaceImagesResult = $conn->query(
@@ -237,7 +226,7 @@ if ($hasMediaTypeColumn) {
         }
     }
 }
-admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
+admin_page_start('Chỉnh sửa không gian và thuyết minh bảo tàng');
 ?>
 <style>
     <?php if ($isEmbeddedEditor): ?>
@@ -361,18 +350,6 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
     .museum-space-upload-summary {
         margin: .55rem .2rem 0;
     }
-    .museum-intro-image-preview {
-        display: block;
-        width: 100%;
-        max-width: 420px;
-        height: clamp(170px, 22vw, 230px);
-        margin-top: .9rem;
-        border: 3px solid #fff;
-        border-radius: 14px;
-        background: #f0e7d2;
-        object-fit: cover;
-        box-shadow: 0 8px 20px rgba(60,43,10,.12);
-    }
     .museum-spaces-admin-gallery {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -470,11 +447,6 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
     .museum-intro-editor audio {
         width: min(100%, 480px);
     }
-    @media (max-width: 575.98px) {
-        .museum-intro-image-preview {
-            height: 190px;
-        }
-    }
 </style>
 
 <main class="container-fluid admin-main museum-intro-admin py-4">
@@ -486,24 +458,12 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
 
     <form method="post" enctype="multipart/form-data" class="card border-0 shadow-sm museum-intro-editor">
         <div class="card-header museum-intro-editor-header">
-            <span><i class="fas fa-image me-2" aria-hidden="true"></i><span data-machine-translate>Ảnh và thuyết minh bảo tàng</span></span>
+            <span><i class="fas fa-image me-2" aria-hidden="true"></i><span data-machine-translate>Không gian và thuyết minh bảo tàng</span></span>
             <span class="badge rounded-pill text-bg-light border" data-machine-translate>Trang chủ</span>
         </div>
         <div class="card-body">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
             <div class="row g-3">
-                <div class="col-12 museum-intro-image-field">
-                    <label class="form-label" for="intro_image_file" data-machine-translate>Ảnh đầu trang</label>
-                    <input class="form-control" id="intro_image_file" name="intro_image_file" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
-                    <div class="form-text" data-machine-translate>
-                        Mục này chỉ đổi một ảnh đầu trang. Muốn thêm nhiều ảnh vào thanh trượt, dùng mục không gian bảo tàng bên dưới. JPG, PNG, GIF hoặc WEBP, tối đa 5 MB.
-                    </div>
-                    <img id="introImagePreview"
-                         class="museum-intro-image-preview <?= $hasIntroImage ? '' : 'd-none' ?>"
-                         src="<?= $hasIntroImage ? '../' . htmlspecialchars($introImagePath, ENT_QUOTES, 'UTF-8') : '' ?>"
-                         data-saved-src="<?= $hasIntroImage ? '../' . htmlspecialchars($introImagePath, ENT_QUOTES, 'UTF-8') : '' ?>"
-                         alt="Ảnh xem trước đầu trang">
-                </div>
                 <div class="col-12 museum-intro-image-field">
                     <div class="museum-space-upload <?= $hasMediaTypeColumn ? '' : 'is-disabled' ?>">
                         <input class="visually-hidden" id="museum_space_images" name="museum_space_images[]" type="file"
@@ -591,43 +551,15 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
 </main>
 <script>
 (() => {
-    const introImageInput = document.getElementById('intro_image_file');
-    const introImagePreview = document.getElementById('introImagePreview');
     const imageInput = document.getElementById('museum_space_images');
     const selectionSummary = document.getElementById('museumSpaceUploadSummary');
     const previewHeading = document.getElementById('museumSpacePreviewHeading');
     const selectedGallery = document.getElementById('museumSpaceSelectedGallery');
-    let introPreviewUrl = '';
     let selectedPreviewUrls = [];
     let queuedSpaceFiles = [];
     const isImageFile = (file) => file.type.startsWith('image/')
         || /\.(jpe?g|png|gif|webp)$/i.test(file.name);
     const getFileKey = (file) => `${file.name}\u0000${file.size}\u0000${file.lastModified}`;
-
-    if (introImageInput && introImagePreview) {
-        introImageInput.addEventListener('change', () => {
-            if (introPreviewUrl) {
-                URL.revokeObjectURL(introPreviewUrl);
-                introPreviewUrl = '';
-            }
-            const selectedFile = introImageInput.files && introImageInput.files[0];
-            if (!selectedFile) {
-                const savedImage = introImagePreview.dataset.savedSrc;
-                introImagePreview.classList.toggle('d-none', !savedImage);
-                if (savedImage) introImagePreview.src = savedImage;
-                return;
-            }
-            if (!isImageFile(selectedFile)) {
-                const savedImage = introImagePreview.dataset.savedSrc;
-                introImagePreview.classList.toggle('d-none', !savedImage);
-                if (savedImage) introImagePreview.src = savedImage;
-                return;
-            }
-            introPreviewUrl = URL.createObjectURL(selectedFile);
-            introImagePreview.src = introPreviewUrl;
-            introImagePreview.classList.remove('d-none');
-        });
-    }
 
     if (!imageInput || !selectionSummary || !previewHeading || !selectedGallery) return;
 
@@ -695,7 +627,6 @@ admin_page_start('Chỉnh sửa ảnh đầu trang và thuyết minh');
     });
 
     window.addEventListener('pagehide', () => {
-        if (introPreviewUrl) URL.revokeObjectURL(introPreviewUrl);
         selectedPreviewUrls.forEach((previewUrl) => URL.revokeObjectURL(previewUrl));
     }, { once: true });
 })();

@@ -244,8 +244,6 @@ $museumIntroSettings = [
     'intro_eyebrow' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
     'intro_title' => 'Giới thiệu về bảo tàng',
     'intro_lead' => 'Nơi lưu giữ và giới thiệu những giá trị văn hóa đặc sắc của đồng bào Khmer.',
-    'intro_image' => 'images/slide1.jpg',
-    'intro_image_caption' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
     'history_image' => '',
     'intro_history_title' => 'Lịch sử hình thành và sứ mệnh',
     'intro_history_first' => 'Bảo tàng được hình thành với mong muốn gìn giữ, nghiên cứu và giới thiệu di sản văn hóa Khmer Nam Bộ...',
@@ -268,22 +266,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         }
     }
 }
-$storedIntroImage = str_replace('\\', '/', trim((string) $museumIntroSettings['intro_image']));
-$museumIntroImageSrc = '';
-if (preg_match('#^(?:images|uploads/museum-intro)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|gif|webp)$#i', $storedIntroImage)
-    && is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $storedIntroImage))) {
-    $museumIntroImageSrc = $storedIntroImage;
-} elseif (is_file(__DIR__ . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR . 'slide1.jpg')) {
-    $museumIntroImageSrc = 'images/slide1.jpg';
-}
 $museumSpaceImages = [];
-if ($museumIntroImageSrc !== '') {
-    $introImageCaption = trim((string) $museumIntroSettings['intro_image_caption']);
-    $museumSpaceImages[] = [
-        'src' => $museumIntroImageSrc,
-        'caption' => $introImageCaption !== '' ? $introImageCaption : 'Không gian tại bảo tàng',
-    ];
-}
 $museumSpaceImagesError = '';
 if ($mediaTable && $mediaTable->num_rows > 0) {
     $spaceImagesResult = $conn->query(

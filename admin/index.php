@@ -301,9 +301,6 @@ $visitorDailyStatement->close();
 $slides = $conn->query("SELECT content, url FROM media WHERE `table` = 'hero_slides' ORDER BY id ASC");
 $museumIntro = [
     'intro_eyebrow' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
-    'intro_title' => 'Giới thiệu về bảo tàng',
-    'intro_image' => 'images/slide1.jpg',
-    'intro_image_caption' => 'Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long',
 ];
 $adminHotline = '0294.3842.188';
 $settingsTable = $conn->query("SHOW TABLES LIKE 'site_settings'");
@@ -1221,7 +1218,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     <iframe id="museumIntroEditorFrame"
                             class="museum-intro-editor-frame"
                             src="museum_intro.php?embed=1"
-                            title="Chỉnh sửa ảnh và thuyết minh bảo tàng"
+                            title="Chỉnh sửa không gian và thuyết minh bảo tàng"
                             data-machine-translate-attribute="title"></iframe>
                 </div>
             </details>
