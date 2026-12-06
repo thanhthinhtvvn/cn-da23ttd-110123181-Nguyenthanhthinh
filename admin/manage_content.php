@@ -31,6 +31,8 @@ $surveyEdit = null;
 $searchInput = $_GET['search'] ?? ($_POST['search'] ?? '');
 $searchTerm = is_string($searchInput) ? trim(mb_substr($searchInput, 0, 120, 'UTF-8')) : '';
 $listQueryError = '';
+$galleryImages = [];
+$galleryQueryError = '';
 
 function event_datetime_from_parts(string $date, string $hour, string $minute): ?string
 {
@@ -59,8 +61,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$id || $id < 0) {
         $id = 0;
     }
+    $uploadedEventCover = null;
+    $uploadedEventGallery = [];
+    $eventTransactionStarted = false;
 
     try {
+        if ($type === 'events' && $action === 'delete_gallery_image') {
+            $galleryImageId = filter_var($_POST['gallery_image_id'] ?? 0, FILTER_VALIDATE_INT);
+            if ($id < 1 || !$galleryImageId || $galleryImageId < 1) {
+                throw new RuntimeException('Ảnh sự kiện cần xóa không hợp lệ.');
+            }
+            $imageQuery = $conn->prepare('SELECT image FROM event_images WHERE id = ? AND event_id = ?');
+            $imageQuery->bind_param('ii', $galleryImageId, $id);
+            if (!$imageQuery->execute()) {
+                throw new RuntimeException('Không thể tìm ảnh sự kiện cần xóa.');
+            }
+            $galleryImage = $imageQuery->get_result()->fetch_assoc();
+            $imageQuery->close();
+            if (!$galleryImage) {
+                throw new RuntimeException('Không tìm thấy ảnh sự kiện cần xóa.');
+            }
+
+            $deleteImage = $conn->prepare('DELETE FROM event_images WHERE id = ? AND event_id = ?');
+            $deleteImage->bind_param('ii', $galleryImageId, $id);
+            if (!$deleteImage->execute()) {
+                throw new RuntimeException('Không thể xóa ảnh sự kiện.');
+            }
+            $deleteImage->close();
+
+            $filename = (string) $galleryImage['image'];
+            if (preg_match('/^[a-f0-9]{32}\.(?:jpg|png|gif|webp)$/i', $filename)) {
+                $imagePath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads'
+                    . DIRECTORY_SEPARATOR . 'events' . DIRECTORY_SEPARATOR . $filename;
+                if (is_file($imagePath) && !unlink($imagePath)) {
+                    throw new RuntimeException('Đã gỡ ảnh khỏi sự kiện nhưng không thể xóa tệp ảnh trên máy chủ.');
+                }
+            }
+            header('Location: manage_content.php?type=events&msg=gallery_image_deleted&edit=' . $id . '&search=' . rawurlencode($searchTerm));
+            exit();
+        }
+
         if ($type === 'reviews' && $action === 'mark_reviews_seen') {
             if (!$conn->query('UPDATE reviews SET admin_notification_seen = 1 WHERE admin_notification_seen = 0')) {
                 throw new RuntimeException('Không thể đánh dấu đánh giá mới là đã xem.');
@@ -203,6 +243,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $uploadedImage = admin_upload_image('image_file', $section['folder']);
                 if ($uploadedImage !== null) {
                     $image = $uploadedImage;
+                    if ($type === 'events') {
+                        $uploadedEventCover = $uploadedImage;
+                    }
+                }
+
+                if ($type === 'events') {
+                    $uploadedEventGallery = admin_upload_images('gallery_image_files', 'events');
+                    if (!$conn->begin_transaction()) {
+                        throw new RuntimeException('Không thể bắt đầu lưu sự kiện.');
+                    }
+                    $eventTransactionStarted = true;
                 }
 
                 if ($type === 'artifacts') {
@@ -219,12 +270,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$stmt->execute()) {
                     throw new RuntimeException('Không thể lưu dữ liệu: ' . $stmt->error);
                 }
+                if ($type === 'events') {
+                    $savedEventId = $id > 0 ? $id : (int) $conn->insert_id;
+                    if (count($uploadedEventGallery) > 0) {
+                        $nextOrderQuery = $conn->prepare(
+                            'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM event_images WHERE event_id = ?'
+                        );
+                        if (!$nextOrderQuery) {
+                            throw new RuntimeException('Không thể xác định thứ tự ảnh sự kiện: ' . $conn->error);
+                        }
+                        $nextOrderQuery->bind_param('i', $savedEventId);
+                        if (!$nextOrderQuery->execute()) {
+                            $nextOrderQueryError = $nextOrderQuery->error;
+                            $nextOrderQuery->close();
+                            throw new RuntimeException('Không thể xác định thứ tự ảnh sự kiện: ' . $nextOrderQueryError);
+                        }
+                        $nextGalleryOrder = (int) $nextOrderQuery->get_result()->fetch_assoc()['next_order'];
+                        $nextOrderQuery->close();
+                        $galleryInsert = $conn->prepare(
+                            'INSERT INTO event_images (event_id, image, sort_order) VALUES (?, ?, ?)'
+                        );
+                        if (!$galleryInsert) {
+                            throw new RuntimeException('Không thể chuẩn bị lưu ảnh sự kiện: ' . $conn->error);
+                        }
+                        foreach ($uploadedEventGallery as $galleryIndex => $galleryFilename) {
+                            $sortOrder = $nextGalleryOrder + $galleryIndex;
+                            $galleryInsert->bind_param('isi', $savedEventId, $galleryFilename, $sortOrder);
+                            if (!$galleryInsert->execute()) {
+                                $galleryInsertError = $galleryInsert->error;
+                                $galleryInsert->close();
+                                throw new RuntimeException('Không thể lưu ảnh sự kiện: ' . $galleryInsertError);
+                            }
+                        }
+                        $galleryInsert->close();
+                    }
+                    if (!$conn->commit()) {
+                        throw new RuntimeException('Không thể hoàn tất lưu sự kiện: ' . $conn->error);
+                    }
+                    $eventTransactionStarted = false;
+                }
                 $stmt->close();
                 header('Location: manage_content.php?type=' . $type . '&msg=saved&search=' . rawurlencode($searchTerm));
                 exit();
             }
         }
     } catch (RuntimeException $exception) {
+        if ($eventTransactionStarted) {
+            $conn->rollback();
+        }
+        foreach (array_merge(
+            $uploadedEventGallery,
+            $uploadedEventCover !== null ? [$uploadedEventCover] : []
+        ) as $uploadedFilename) {
+            $uploadedPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads'
+                . DIRECTORY_SEPARATOR . 'events' . DIRECTORY_SEPARATOR . $uploadedFilename;
+            if (is_file($uploadedPath) && !unlink($uploadedPath)) {
+                error_log('Could not remove unsaved event image: ' . $uploadedPath);
+            }
+        }
         $message = $exception->getMessage();
         $messageType = 'danger';
     }
@@ -240,6 +343,28 @@ if ($type !== 'reviews' && isset($_GET['edit'])) {
         $stmt->close();
     }
 }
+if ($type === 'events' && is_array($edit) && !empty($edit['id'])) {
+    $galleryQuery = $conn->prepare(
+        'SELECT id, image FROM event_images WHERE event_id = ? ORDER BY sort_order ASC, id ASC'
+    );
+    if (!$galleryQuery) {
+        error_log('Could not prepare event gallery query: ' . $conn->error);
+        $galleryQueryError = 'Không thể tải ảnh bổ sung của sự kiện lúc này.';
+    } else {
+        $editEventId = (int) $edit['id'];
+        $galleryQuery->bind_param('i', $editEventId);
+        if (!$galleryQuery->execute()) {
+            error_log('Could not load event gallery: ' . $galleryQuery->error);
+            $galleryQueryError = 'Không thể tải ảnh bổ sung của sự kiện lúc này.';
+        } else {
+            $galleryResult = $galleryQuery->get_result();
+            while ($galleryImage = $galleryResult->fetch_assoc()) {
+                $galleryImages[] = $galleryImage;
+            }
+        }
+        $galleryQuery->close();
+    }
+}
 
 if (isset($_GET['msg'])) {
     if ($_GET['msg'] === 'saved') {
@@ -252,6 +377,8 @@ if (isset($_GET['msg'])) {
         $message = 'Đã xóa câu hỏi khảo sát.';
     } elseif ($_GET['msg'] === 'reviews_seen') {
         $message = 'Đã đánh dấu các đánh giá mới là đã xem.';
+    } elseif ($_GET['msg'] === 'gallery_image_deleted') {
+        $message = 'Đã xóa ảnh khỏi thư viện sự kiện.';
     }
 }
 
@@ -512,6 +639,17 @@ admin_page_start($section['title']);
         height: 84px;
         object-fit: cover;
     }
+    .event-gallery-admin {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+    .event-gallery-admin-image {
+        width: 100%;
+        height: 120px;
+        border-radius: .5rem;
+        object-fit: cover;
+    }
     @media (max-width: 991.98px) {
         .review-table th:nth-child(2),
         .review-table td:nth-child(2) { width: 220px; }
@@ -689,6 +827,44 @@ admin_page_start($section['title']);
             <?php endif; ?>
         </div>
         <div class="card-body">
+            <?php if ($type === 'events' && $edit): ?>
+                <?php if ($galleryQueryError !== ''): ?>
+                    <div class="alert alert-danger" role="alert"><?= htmlspecialchars($galleryQueryError, ENT_QUOTES, 'UTF-8') ?></div>
+                <?php endif; ?>
+                <section class="mb-4" aria-labelledby="event-gallery-heading">
+                    <h2 class="h6 fw-bold" id="event-gallery-heading">Ảnh bổ sung của sự kiện</h2>
+                    <?php if (count($galleryImages) > 0): ?>
+                        <div class="event-gallery-admin">
+                            <?php foreach ($galleryImages as $galleryImage): ?>
+                                <?php $galleryImageSrc = admin_image_src($galleryImage['image'] ?? null, 'events'); ?>
+                                <article class="border rounded p-2">
+                                    <?php if ($galleryImageSrc !== null): ?>
+                                        <img class="event-gallery-admin-image mb-2"
+                                             src="<?= htmlspecialchars($galleryImageSrc, ENT_QUOTES, 'UTF-8') ?>"
+                                             alt="Ảnh bổ sung của sự kiện">
+                                    <?php else: ?>
+                                        <div class="event-gallery-admin-image bg-light d-flex align-items-center justify-content-center text-muted mb-2">
+                                            Không tìm thấy ảnh
+                                        </div>
+                                    <?php endif; ?>
+                                    <form method="post" data-confirm-message="Bạn có chắc muốn xóa ảnh này khỏi sự kiện?">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="action" value="delete_gallery_image">
+                                        <input type="hidden" name="id" value="<?= (int) $edit['id'] ?>">
+                                        <input type="hidden" name="gallery_image_id" value="<?= (int) $galleryImage['id'] ?>">
+                                        <input type="hidden" name="search" value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>">
+                                        <button class="btn btn-sm btn-outline-danger w-100" type="submit">
+                                            <i class="fas fa-trash-alt me-1"></i>Xóa ảnh
+                                        </button>
+                                    </form>
+                                </article>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <p class="form-text mb-0">Chưa có ảnh bổ sung. Ảnh đại diện vẫn được giữ riêng.</p>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
             <form method="post" enctype="multipart/form-data" class="row g-3">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="save">
@@ -779,7 +955,10 @@ admin_page_start($section['title']);
                               data-admin-localized-content data-machine-translate><?= htmlspecialchars($edit['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
                 <div class="col-md-8">
-                    <label class="form-label"><span data-machine-translate>Ảnh</span> <span data-machine-translate><?= $edit ? '(để trống nếu giữ ảnh hiện tại)' : '(không bắt buộc)' ?></span></label>
+                    <label class="form-label">
+                        <span data-machine-translate><?= $type === 'events' ? 'Ảnh đại diện' : 'Ảnh' ?></span>
+                        <span data-machine-translate><?= $edit ? '(để trống nếu giữ ảnh hiện tại)' : '(không bắt buộc)' ?></span>
+                    </label>
                     <input class="form-control" type="file" name="image_file" accept="image/jpeg,image/png,image/gif,image/webp">
                     <div class="form-text" data-machine-translate>JPG, PNG, GIF hoặc WEBP, tối đa 5 MB.</div>
                     <div id="crop-preview-wrap" class="mt-3 d-none">
@@ -792,6 +971,14 @@ admin_page_start($section['title']);
                         <div class="small text-muted mt-1"><span data-machine-translate>Ảnh hiện tại:</span> <span data-no-translate><?= htmlspecialchars($edit['image'], ENT_QUOTES, 'UTF-8') ?></span></div>
                     <?php endif; ?>
                 </div>
+                <?php if ($type === 'events'): ?>
+                    <div class="col-md-8">
+                        <label class="form-label" for="eventGalleryImages">Thêm ảnh vào thư viện sự kiện</label>
+                        <input class="form-control" id="eventGalleryImages" type="file" name="gallery_image_files[]"
+                               accept="image/jpeg,image/png,image/gif,image/webp" multiple>
+                        <div class="form-text">Chọn tối đa 10 ảnh mỗi lần (JPG, PNG, GIF hoặc WEBP; tối đa 5 MB mỗi ảnh). Ảnh mới sẽ được thêm vào thư viện hiện có.</div>
+                    </div>
+                <?php endif; ?>
                 <div class="col-12">
                     <button class="btn btn-warning text-white" type="submit">
                         <i class="fas fa-save me-1"></i><?= $edit ? 'Lưu thay đổi' : 'Thêm mới' ?>

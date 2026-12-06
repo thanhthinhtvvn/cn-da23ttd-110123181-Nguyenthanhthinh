@@ -23,7 +23,58 @@ function admin_upload_image(string $field, string $folder): ?string
         return null;
     }
 
+    return admin_store_uploaded_image($_FILES[$field], $folder);
+}
+
+function admin_upload_images(string $field, string $folder, int $maximumFiles = 10): array
+{
+    if (!isset($_FILES[$field])) {
+        return [];
+    }
+
     $upload = $_FILES[$field];
+    if (!is_array($upload['error'] ?? null)) {
+        throw new RuntimeException('Danh sách ảnh tải lên không hợp lệ.');
+    }
+
+    $files = [];
+    foreach ($upload['error'] as $index => $error) {
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $files[] = [
+            'name' => $upload['name'][$index] ?? '',
+            'type' => $upload['type'][$index] ?? '',
+            'tmp_name' => $upload['tmp_name'][$index] ?? '',
+            'error' => $error,
+            'size' => $upload['size'][$index] ?? 0,
+        ];
+    }
+    if (count($files) > $maximumFiles) {
+        throw new RuntimeException('Mỗi lần chỉ có thể tải lên tối đa ' . $maximumFiles . ' ảnh.');
+    }
+
+    $filenames = [];
+    try {
+        foreach ($files as $file) {
+            $filenames[] = admin_store_uploaded_image($file, $folder);
+        }
+    } catch (RuntimeException $exception) {
+        foreach ($filenames as $filename) {
+            $path = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads'
+                . DIRECTORY_SEPARATOR . $folder . DIRECTORY_SEPARATOR . $filename;
+            if (is_file($path) && !unlink($path)) {
+                error_log('Could not remove incomplete uploaded image: ' . $path);
+            }
+        }
+        throw $exception;
+    }
+
+    return $filenames;
+}
+
+function admin_store_uploaded_image(array $upload, string $folder): string
+{
     if ($upload['error'] !== UPLOAD_ERR_OK) {
         throw new RuntimeException('Tải ảnh lên thất bại. Vui lòng thử lại.');
     }
