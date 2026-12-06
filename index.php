@@ -392,10 +392,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
 
     #heroCarousel .carousel-item {
-        height: 56vh;
-        height: 56svh;
-        min-height: 420px;
-        max-height: 620px;
+        height: 86vh;
+        height: 86svh;
+        min-height: 580px;
+        max-height: 820px;
         background-color: #1a1612;
     }
     #heroCarousel .carousel-overlay {
@@ -542,10 +542,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 991.98px) {
         #heroCarousel .carousel-item {
-            height: 52vh;
-            height: 52svh;
-            min-height: 360px;
-            max-height: 500px;
+            height: 68vh;
+            height: 68svh;
+            min-height: 480px;
+            max-height: 640px;
         }
         #heroCarousel .carousel-caption-custom {
             right: 8%;
@@ -554,10 +554,10 @@ $narrationMode = in_array($museumIntroSettings['intro_narration_mode'], ['speech
     }
     @media (max-width: 575.98px) {
         #heroCarousel .carousel-item {
-            height: 48vh;
-            height: 48svh;
-            min-height: 300px;
-            max-height: 380px;
+            height: 58vh;
+            height: 58svh;
+            min-height: 360px;
+            max-height: 480px;
         }
         #heroCarousel .carousel-overlay {
             background:
