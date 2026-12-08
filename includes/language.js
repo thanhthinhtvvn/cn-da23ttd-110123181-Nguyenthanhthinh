@@ -1158,6 +1158,7 @@
     const originalText = new WeakMap();
     const originalAttributes = new WeakMap();
     const machineTextState = new WeakMap();
+    const normalizedTranslationDictionaries = new WeakMap();
     const machineTranslationCache = new Map();
     const pendingMachineTranslations = new Map();
     const machineTranslationQueue = [];
@@ -1172,7 +1173,24 @@
     };
 
     function normalize(value) {
-        return value.replace(/\s+/g, ' ').trim();
+        return value.normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function getDictionaryTranslation(dictionary, value) {
+        const normalizedValue = normalize(value);
+        if (Object.prototype.hasOwnProperty.call(dictionary, normalizedValue)) {
+            return dictionary[normalizedValue];
+        }
+
+        let normalizedDictionary = normalizedTranslationDictionaries.get(dictionary);
+        if (!normalizedDictionary) {
+            normalizedDictionary = new Map();
+            Object.keys(dictionary).forEach(function (key) {
+                normalizedDictionary.set(normalize(key).toLocaleLowerCase(), dictionary[key]);
+            });
+            normalizedTranslationDictionaries.set(dictionary, normalizedDictionary);
+        }
+        return normalizedDictionary.get(normalizedValue.toLocaleLowerCase());
     }
 
     function translateArtifactPeriod(value, language) {
@@ -1629,8 +1647,9 @@
             return value;
         }
         const normalized = normalize(value);
-        if (dictionary[normalized]) {
-            return dictionary[normalized];
+        const dictionaryTranslation = getDictionaryTranslation(dictionary, normalized);
+        if (dictionaryTranslation) {
+            return dictionaryTranslation;
         }
         const eventDescription = eventDescriptionTranslations.find(entry => entry.source === normalized);
         if (eventDescription) {
@@ -1646,19 +1665,28 @@
         }
         const carouselLabel = normalized.match(/^Chuyển đến ảnh (\d+)$/);
         if (carouselLabel) {
+            if (language === 'vi') {
+                return value;
+            }
             return language === 'en'
                 ? 'Go to image ' + carouselLabel[1]
                 : 'ទៅកាន់រូបភាព ' + carouselLabel[1];
         }
         const surveyQuestionLabel = normalized.match(/^Câu (\d+):$/);
         if (surveyQuestionLabel) {
+            if (language === 'vi') {
+                return value;
+            }
             return language === 'en'
                 ? 'Question ' + surveyQuestionLabel[1] + ':'
                 : 'សំណួរ ' + surveyQuestionLabel[1] + ':';
         }
         const surveyAnswer = normalized.match(/^([A-D])\.\s*(.+)$/);
-        if (surveyAnswer && dictionary[normalize(surveyAnswer[2])]) {
-            return surveyAnswer[1] + '. ' + dictionary[normalize(surveyAnswer[2])];
+        const surveyAnswerTranslation = surveyAnswer
+            ? getDictionaryTranslation(dictionary, surveyAnswer[2])
+            : null;
+        if (surveyAnswer && surveyAnswerTranslation) {
+            return surveyAnswer[1] + '. ' + surveyAnswerTranslation;
         }
         const hotlineLabel = normalized.match(/^Hotline:\s*(.+)$/);
         if (hotlineLabel) {
