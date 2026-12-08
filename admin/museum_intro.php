@@ -634,14 +634,18 @@ admin_page_start('Chỉnh sửa không gian và thuyết minh bảo tàng');
 <?php if ($isEmbeddedEditor): ?>
 <script>
 (() => {
+    const editor = document.querySelector('.museum-intro-admin');
+    if (!editor) return;
+
     const reportHeight = () => {
+        const height = Math.ceil(editor.getBoundingClientRect().bottom + window.scrollY);
         window.parent.postMessage({
             type: 'museum-intro-editor-height',
-            height: document.documentElement.scrollHeight
+            height
         }, window.location.origin);
     };
     if ('ResizeObserver' in window) {
-        new ResizeObserver(reportHeight).observe(document.documentElement);
+        new ResizeObserver(reportHeight).observe(editor);
     }
     window.addEventListener('load', reportHeight, { once: true });
     reportHeight();

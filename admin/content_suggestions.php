@@ -14,7 +14,7 @@ $respond = static function (array $payload, int $status = 200): void {
 
 $type = $_GET['type'] ?? null;
 $queryValue = $_GET['q'] ?? null;
-if (!is_string($type) || !in_array($type, ['events', 'artifacts'], true)
+if (!is_string($type) || !in_array($type, ['events', 'artifacts', 'reviews'], true)
     || !is_string($queryValue)) {
     $respond(['error' => 'Invalid content search request.'], 400);
     exit;
@@ -26,23 +26,40 @@ if ($query === '' || strlen($query) > 160) {
     exit;
 }
 
-$sql = $type === 'events'
-    ? 'SELECT title AS name, description FROM events
-       WHERE title LIKE ? OR description LIKE ?
-       ORDER BY created_at DESC, id DESC LIMIT 8'
-    : 'SELECT name, description FROM artifacts
-       WHERE name LIKE ? OR description LIKE ?
-       ORDER BY created_at DESC, id DESC LIMIT 8';
+$statement = null;
+if ($type === 'reviews') {
+    $reviewId = ctype_digit($query) ? (int) $query : 0;
+    $pattern = '%' . $query . '%';
+    $statement = $conn->prepare(
+        'SELECT id, email, content FROM reviews
+         WHERE id = ? OR email LIKE ? OR content LIKE ?
+         ORDER BY created_at DESC, id DESC LIMIT 8'
+    );
+    if ($statement) {
+        $statement->bind_param('iss', $reviewId, $pattern, $pattern);
+    }
+} else {
+    $sql = $type === 'events'
+        ? 'SELECT title AS name, description FROM events
+           WHERE title LIKE ? OR description LIKE ?
+           ORDER BY created_at DESC, id DESC LIMIT 8'
+        : 'SELECT name, description FROM artifacts
+           WHERE name LIKE ? OR description LIKE ?
+           ORDER BY created_at DESC, id DESC LIMIT 8';
 
-$statement = $conn->prepare($sql);
+    $statement = $conn->prepare($sql);
+    if ($statement) {
+        $pattern = '%' . $query . '%';
+        $statement->bind_param('ss', $pattern, $pattern);
+    }
+}
+
 if (!$statement) {
     error_log('Content suggestions query preparation failed: ' . $conn->error);
     $respond(['error' => 'Suggestions are temporarily unavailable.'], 500);
     exit;
 }
 
-$pattern = '%' . $query . '%';
-$statement->bind_param('ss', $pattern, $pattern);
 if (!$statement->execute()) {
     error_log('Content suggestions query failed: ' . $statement->error);
     $statement->close();
@@ -60,10 +77,21 @@ if (!$result) {
 
 $suggestions = [];
 while ($row = $result->fetch_assoc()) {
-    $suggestions[] = [
-        'name' => (string) ($row['name'] ?? ''),
-        'description' => mb_substr(trim(strip_tags((string) ($row['description'] ?? ''))), 0, 100, 'UTF-8'),
-    ];
+    if ($type === 'reviews') {
+        $reviewId = (int) $row['id'];
+        $suggestions[] = [
+            'name' => trim((string) ($row['email'] ?? '')) !== ''
+                ? (string) $row['email']
+                : 'Đánh giá #' . $reviewId,
+            'description' => mb_substr(trim(strip_tags((string) ($row['content'] ?? ''))), 0, 100, 'UTF-8'),
+            'value' => (string) $reviewId,
+        ];
+    } else {
+        $suggestions[] = [
+            'name' => (string) ($row['name'] ?? ''),
+            'description' => mb_substr(trim(strip_tags((string) ($row['description'] ?? ''))), 0, 100, 'UTF-8'),
+        ];
+    }
 }
 $statement->close();
 

@@ -123,6 +123,7 @@
 
     let activeRequest = 0;
     let requestController = null;
+
     const setLoadingMessage = () => {
         const message = document.createElement('p');
         message.className = 'text-center text-muted mb-0';

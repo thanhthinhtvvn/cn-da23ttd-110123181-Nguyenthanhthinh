@@ -3,6 +3,5 @@
 !.env.example
 /config/mail.local.php
 /config/db.local.php
-/database_update_admin.sql
 /uploads/*
 !/uploads/.gitkeep

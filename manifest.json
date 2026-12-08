@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Bảo tàng Văn hóa Dân tộc Khmer",
+  "short_name": "Bảo tàng Khmer",
+  "description": "Ứng dụng xem thông tin, sự kiện và hiện vật; đăng ký tham quan và đánh giá Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#C8961E",
+  "background_color": "#fbfbfb",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

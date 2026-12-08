@@ -193,7 +193,43 @@ $registrations = $registrationsQuery->get_result();
 
 admin_page_start('Quản lý đăng ký tham quan');
 ?>
-<main class="container-fluid admin-main py-4">
+<style>
+    .visit-registrations-main { max-width: none; }
+    .registration-search-control { position: relative; }
+    .registration-search-suggestions {
+        position: absolute;
+        z-index: 20;
+        top: calc(100% + .3rem);
+        right: 0;
+        left: 0;
+        max-height: 18rem;
+        overflow-y: auto;
+        padding: .3rem;
+        border: 1px solid rgba(200,150,30,.45);
+        border-radius: .65rem;
+        background: #fff;
+        box-shadow: 0 .75rem 1.75rem rgba(40,30,12,.18);
+    }
+    .registration-search-suggestions[hidden] { display: none; }
+    .registration-search-suggestion {
+        display: flex;
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .12rem;
+        padding: .6rem .75rem;
+        border: 0;
+        border-radius: .4rem;
+        background: transparent;
+        color: #302817;
+        text-align: left;
+    }
+    .registration-search-suggestion:hover,
+    .registration-search-suggestion:focus-visible,
+    .registration-search-suggestion[aria-selected="true"] { outline: 0; background: #fff5d8; }
+    .registration-search-suggestion small { color: #756b58; }
+</style>
+<main class="container-fluid admin-main visit-registrations-main py-4">
     <?php if ($message !== ''): ?>
         <div class="alert alert-<?= htmlspecialchars($messageType, ENT_QUOTES, 'UTF-8') ?>">
             <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
@@ -238,9 +274,15 @@ admin_page_start('Quản lý đăng ký tham quan');
             <form method="get" class="row g-2 align-items-center">
                 <div class="col-sm">
                     <label class="visually-hidden" for="registration-search">Tìm đăng ký</label>
-                    <input id="registration-search" class="form-control" type="search" name="search"
-                           value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
-                           placeholder="Tìm theo mã đăng ký, tên hoặc số điện thoại">
+                    <div class="registration-search-control">
+                        <input id="registration-search" class="form-control" type="search" name="search"
+                               value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
+                               placeholder="Tìm theo mã đăng ký, tên, email hoặc số điện thoại"
+                               autocomplete="off" role="combobox" aria-autocomplete="list"
+                               aria-expanded="false" aria-controls="registration-search-suggestions">
+                        <div id="registration-search-suggestions" class="registration-search-suggestions"
+                             role="listbox" aria-live="polite" hidden></div>
+                    </div>
                 </div>
                 <div class="col-sm-auto">
                     <button class="btn btn-warning" type="submit"><i class="fas fa-search me-1"></i>Tìm kiếm</button>
@@ -255,7 +297,7 @@ admin_page_start('Quản lý đăng ký tham quan');
 
     <div class="card border-0 shadow-sm">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle text-center mb-0">
                 <thead class="table-light text-center align-middle">
                     <tr>
                         <th>ID</th>
@@ -335,6 +377,145 @@ admin_page_start('Quản lý đăng ký tham quan');
         </nav>
     <?php endif; ?>
 </main>
+<script>
+(() => {
+    const searchControl = document.querySelector('.registration-search-control');
+    const form = searchControl ? searchControl.closest('form') : null;
+    const input = document.getElementById('registration-search');
+    const listbox = document.getElementById('registration-search-suggestions');
+    if (!form || !input || !listbox) return;
+
+    let debounceTimer = 0;
+    let requestController = null;
+    let activeIndex = -1;
+
+    const closeSuggestions = () => {
+        listbox.hidden = true;
+        listbox.replaceChildren();
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activeIndex = -1;
+    };
+
+    const showMessage = (message) => {
+        const option = document.createElement('div');
+        option.className = 'registration-search-suggestion';
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-disabled', 'true');
+        option.setAttribute('data-machine-translate', '');
+        option.textContent = message;
+        listbox.replaceChildren(option);
+        listbox.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        activeIndex = -1;
+    };
+
+    const submitSuggestion = (value) => {
+        input.value = value;
+        closeSuggestions();
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    };
+
+    const renderSuggestions = (suggestions) => {
+        listbox.replaceChildren();
+        activeIndex = -1;
+        if (suggestions.length === 0) {
+            showMessage('Không có gợi ý phù hợp.');
+            return;
+        }
+
+        suggestions.forEach((suggestion, index) => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'registration-search-suggestion';
+            option.id = 'registrationSearchSuggestion' + index;
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', 'false');
+            option.dataset.value = suggestion.value || suggestion.name;
+
+            const name = document.createElement('span');
+            name.setAttribute('data-machine-translate', '');
+            name.textContent = suggestion.name;
+            option.appendChild(name);
+            if (suggestion.description) {
+                const description = document.createElement('small');
+                description.setAttribute('data-machine-translate', '');
+                description.textContent = suggestion.description;
+                option.appendChild(description);
+            }
+
+            option.addEventListener('click', () => submitSuggestion(option.dataset.value));
+            listbox.appendChild(option);
+        });
+        listbox.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    };
+
+    const loadSuggestions = async (query) => {
+        if (requestController) requestController.abort();
+        requestController = new AbortController();
+        const endpoint = new URL('registration_suggestions.php', window.location.href);
+        endpoint.searchParams.set('q', query);
+
+        try {
+            const response = await fetch(endpoint.href, { signal: requestController.signal });
+            if (!response.ok) {
+                throw new Error('Registration suggestion request failed with HTTP ' + response.status);
+            }
+            const suggestions = await response.json();
+            if (!Array.isArray(suggestions)) {
+                throw new Error('Registration suggestion response was invalid.');
+            }
+            if (input.value.trim() === query) renderSuggestions(suggestions);
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            console.error('Could not load registration suggestions:', error);
+            showMessage('Không thể tải gợi ý. Bạn vẫn có thể nhấn Tìm kiếm.');
+        }
+    };
+
+    input.addEventListener('input', () => {
+        window.clearTimeout(debounceTimer);
+        if (requestController) requestController.abort();
+        const query = input.value.trim();
+        closeSuggestions();
+        if (query.length === 0) return;
+        debounceTimer = window.setTimeout(() => loadSuggestions(query), 180);
+    });
+
+    input.addEventListener('keydown', (event) => {
+        const options = Array.from(listbox.querySelectorAll('button[role="option"]'));
+        if (event.key === 'Escape') {
+            closeSuggestions();
+            return;
+        }
+        if (options.length === 0) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            activeIndex = event.key === 'ArrowDown'
+                ? (activeIndex + 1) % options.length
+                : (activeIndex < 0 ? options.length - 1 : (activeIndex - 1 + options.length) % options.length);
+            options.forEach((option, index) => {
+                option.setAttribute('aria-selected', index === activeIndex ? 'true' : 'false');
+            });
+            input.setAttribute('aria-activedescendant', options[activeIndex].id);
+            options[activeIndex].scrollIntoView({ block: 'nearest' });
+        } else if (event.key === 'Enter' && activeIndex >= 0) {
+            event.preventDefault();
+            submitSuggestion(options[activeIndex].dataset.value);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('.registration-search-control')) closeSuggestions();
+    });
+    form.addEventListener('submit', closeSuggestions);
+})();
+</script>
 <?php
 $registrationsQuery->close();
 admin_page_end();

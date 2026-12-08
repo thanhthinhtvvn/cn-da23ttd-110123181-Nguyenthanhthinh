@@ -170,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param('i', $id);
             $stmt->execute();
             $stmt->close();
-            header('Location: manage_content.php?type=reviews&msg=deleted');
+            header('Location: manage_content.php?type=reviews&msg=deleted&search=' . rawurlencode($searchTerm));
             exit();
         }
 
@@ -467,14 +467,39 @@ if ($type === 'events' || $type === 'artifacts') {
         }
     }
 } else {
-    $rows = $conn->query(
-        'SELECT r.id, r.content, r.rating, r.created_at, r.email, r.image
-         FROM reviews r
-         ORDER BY r.created_at DESC'
-    );
-    if (!$rows) {
-        error_log('Could not load review list: ' . $conn->error);
-        $listQueryError = 'Không thể tải dữ liệu lúc này.';
+    $reviewSql = 'SELECT r.id, r.content, r.rating, r.created_at, r.email, r.image
+                  FROM reviews r';
+    if ($searchTerm !== '') {
+        $reviewIdSearch = ctype_digit($searchTerm) ? (int) $searchTerm : 0;
+        $reviewPattern = '%' . $searchTerm . '%';
+        $reviewSql .= ' WHERE r.id = ? OR r.email LIKE ? OR r.content LIKE ?';
+        $reviewSql .= ' ORDER BY r.created_at DESC, r.id DESC';
+        $reviewQuery = $conn->prepare($reviewSql);
+        if (!$reviewQuery) {
+            error_log('Could not prepare review search: ' . $conn->error);
+            $rows = false;
+            $listQueryError = 'Không thể tìm đánh giá lúc này.';
+        } else {
+            $reviewQuery->bind_param('iss', $reviewIdSearch, $reviewPattern, $reviewPattern);
+            if (!$reviewQuery->execute()) {
+                error_log('Could not search reviews: ' . $reviewQuery->error);
+                $rows = false;
+                $listQueryError = 'Không thể tìm đánh giá lúc này.';
+            } else {
+                $rows = $reviewQuery->get_result();
+                if (!$rows) {
+                    error_log('Could not read review search results: ' . $reviewQuery->error);
+                    $listQueryError = 'Không thể tìm đánh giá lúc này.';
+                }
+            }
+            $reviewQuery->close();
+        }
+    } else {
+        $rows = $conn->query($reviewSql . ' ORDER BY r.created_at DESC, r.id DESC');
+        if (!$rows) {
+            error_log('Could not load review list: ' . $conn->error);
+            $listQueryError = 'Không thể tải dữ liệu lúc này.';
+        }
     }
     $surveyQuestions = $conn->query(
         'SELECT id, question, option_a, option_b, option_c, option_d, is_active, sort_order
@@ -609,7 +634,8 @@ admin_page_start($section['title']);
         body.printing-artifact-qr .artifact-qr-print-card { break-inside: avoid; }
         .artifact-condition-print-report tr { break-inside: avoid; }
     }
-    .review-list-card { width: 100%; max-width: 1280px; margin: 0 auto; }
+    .manage-content-main { max-width: none; }
+    .review-list-card { width: 100%; margin: 0 auto; }
     .review-table { table-layout: fixed; }
     .review-table th,
     .review-table td { vertical-align: middle; }
@@ -634,9 +660,9 @@ admin_page_start($section['title']);
         overflow-wrap: anywhere;
         line-height: 1.45;
     }
-    .review-image {
-        width: 84px;
-        height: 84px;
+    .review-table .review-image {
+        width: 100px;
+        height: 100px;
         object-fit: cover;
     }
     .event-gallery-admin {
@@ -685,7 +711,7 @@ admin_page_start($section['title']);
         .review-content { max-height: none; }
     }
 </style>
-<main class="container-fluid admin-main py-4">
+<main class="container-fluid admin-main manage-content-main py-4">
     <?php if ($message !== ''): ?>
         <div class="alert alert-<?= $messageType ?>"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
@@ -999,21 +1025,20 @@ admin_page_start($section['title']);
     <?php endif; ?>
 
     <div class="card border-0 shadow-sm <?= $type === 'reviews' ? 'review-list-card' : '' ?>">
-        <?php if ($type === 'events' || $type === 'artifacts'): ?>
             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="fw-bold">
-                    <i class="fas fa-<?= $type === 'events' ? 'calendar-alt' : 'clipboard-check' ?> text-warning me-2"></i>
-                    <span data-machine-translate><?= $type === 'events' ? 'Danh sách sự kiện' : 'Danh sách hiện vật' ?></span>
+                    <i class="fas fa-<?= $type === 'events' ? 'calendar-alt' : ($type === 'artifacts' ? 'clipboard-check' : 'star') ?> text-warning me-2"></i>
+                    <span data-machine-translate><?= $type === 'events' ? 'Danh sách sự kiện' : ($type === 'artifacts' ? 'Danh sách hiện vật' : 'Danh sách đánh giá') ?></span>
                 </span>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <form class="admin-content-search" method="get" role="search">
                         <input type="hidden" name="type" value="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>">
-                        <label class="visually-hidden" for="content-search" data-machine-translate><?= $type === 'events' ? 'Tìm kiếm sự kiện' : 'Tìm kiếm hiện vật' ?></label>
+                        <label class="visually-hidden" for="content-search" data-machine-translate><?= $type === 'events' ? 'Tìm kiếm sự kiện' : ($type === 'artifacts' ? 'Tìm kiếm hiện vật' : 'Tìm kiếm đánh giá') ?></label>
                         <div class="admin-content-search-control">
                             <div class="input-group input-group-sm">
                                 <input class="form-control" id="content-search" type="search" name="search"
                                        value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>"
-                                       placeholder="<?= $type === 'events' ? 'Tìm kiếm sự kiện...' : 'Tìm kiếm hiện vật...' ?>"
+                                       placeholder="<?= $type === 'events' ? 'Tìm kiếm sự kiện...' : ($type === 'artifacts' ? 'Tìm kiếm hiện vật...' : 'Tìm theo email, nội dung hoặc mã đánh giá...') ?>"
                                        data-machine-translate-attribute="placeholder"
                                        autocomplete="off" role="combobox" aria-autocomplete="list"
                                        aria-expanded="false" aria-controls="content-search-suggestions">
@@ -1039,7 +1064,6 @@ admin_page_start($section['title']);
                     <?php endif; ?>
                 </div>
             </div>
-        <?php endif; ?>
         <?php if ($listQueryError !== ''): ?>
             <div class="alert alert-danger m-3 mb-0" role="alert" data-machine-translate><?= htmlspecialchars($listQueryError, ENT_QUOTES, 'UTF-8') ?></div>
         <?php elseif (!$rows || $rows->num_rows === 0): ?>
@@ -1129,6 +1153,7 @@ admin_page_start($section['title']);
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                                    <input type="hidden" name="search" value="<?= htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8') ?>">
                                     <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
                                 </form>
                             </td>
@@ -1376,7 +1401,7 @@ document.querySelectorAll('[data-artifact-qr-print]').forEach(button => {
             option.id = 'contentSearchSuggestion' + index;
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', 'false');
-            option.dataset.suggestionName = suggestion.name;
+            option.dataset.suggestionValue = suggestion.value || suggestion.name;
 
             const name = document.createElement('span');
             name.setAttribute('data-machine-translate', '');
@@ -1389,7 +1414,7 @@ document.querySelectorAll('[data-artifact-qr-print]').forEach(button => {
                 option.appendChild(description);
             }
 
-            option.addEventListener('click', () => submitSuggestion(suggestion.name));
+            option.addEventListener('click', () => submitSuggestion(suggestion.value || suggestion.name));
             listbox.appendChild(option);
         });
         listbox.hidden = false;
@@ -1448,7 +1473,7 @@ document.querySelectorAll('[data-artifact-qr-print]').forEach(button => {
             options[activeIndex].scrollIntoView({ block: 'nearest' });
         } else if (event.key === 'Enter' && activeIndex >= 0) {
             event.preventDefault();
-            submitSuggestion(options[activeIndex].dataset.suggestionName);
+            submitSuggestion(options[activeIndex].dataset.suggestionValue);
         }
     });
 

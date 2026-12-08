@@ -174,15 +174,19 @@ if (isset($conn) && $conn instanceof mysqli) {
             }
             .navbar-custom .navbar-brand {
                 order: 0;
-                flex: 1 1 0;
+                flex: 0 0 100%;
+                max-width: 100%;
+                white-space: normal;
+                overflow: visible;
+                text-overflow: clip;
             }
             .navbar-custom .navbar-toggler {
                 order: 1;
-                margin-left: auto;
+                margin-left: 0;
             }
             .navbar-custom .language-picker {
                 order: 2;
-                margin-left: .25rem;
+                margin-left: auto;
             }
             .navbar-custom .navbar-collapse {
                 order: 3;
@@ -228,11 +232,7 @@ if (isset($conn) && $conn instanceof mysqli) {
         }
         @media (max-width: 575.98px) {
             .navbar-custom .navbar-brand {
-                max-width: 42%;
                 font-size: clamp(.8rem, 3.8vw, 1.1rem);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
             .navbar-custom .language-picker .form-select {
                 width: 88px;

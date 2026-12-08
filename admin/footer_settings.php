@@ -89,13 +89,10 @@ if (($_GET['msg'] ?? '') === 'saved') {
 
 admin_page_start('Chỉnh sửa footer');
 ?>
-<main class="container-fluid admin-main py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h1 class="h3 fw-bold mb-1">Nội dung footer</h1>
-            <p class="text-muted mb-0">Chỉnh sửa thông tin hiển thị ở chân trang website.</p>
-        </div>
-    </div>
+<style>
+    .footer-settings-main { max-width: 1600px; }
+</style>
+<main class="container-fluid admin-main footer-settings-main py-4">
 
     <?php if ($message !== ''): ?>
         <div class="alert alert-<?= htmlspecialchars($messageType, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>

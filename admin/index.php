@@ -599,7 +599,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
         .museum-intro-editor-frame {
             display: block;
             width: 100%;
-            min-height: 600px;
+            height: 600px;
             border: 0;
             border-radius: 16px;
             background: #f8f5ee;
@@ -1239,7 +1239,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
                     || !Number.isFinite(event.data.height)) {
                     return;
                 }
-                editorFrame.style.height = Math.max(600, Math.ceil(event.data.height)) + 'px';
+                editorFrame.style.height = Math.max(1, Math.ceil(event.data.height)) + 'px';
             });
         })();
         </script>
