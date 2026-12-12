@@ -224,6 +224,78 @@ chạy trên môi trường thật.
 - `images/`, `uploads/`: ảnh/video cần sao lưu cùng database khi di chuyển hệ thống.
 - `phpmailer/`, `khung/`: thư viện và tài nguyên đi kèm.
 
+## Cập nhật phiên bản 12/12/2026
+
+### Cập nhật bảo mật trang đăng nhập quản trị
+
+Tệp [`admin/login.php`](./admin/login.php) đã được chỉnh sửa để truy vấn tài
+khoản quản trị bằng prepared statement thay vì ghép trực tiếp tên đăng nhập vào
+chuỗi SQL.
+
+- Dùng `mysqli::prepare()` để tạo câu truy vấn:
+  `SELECT id, username, password, full_name FROM admins WHERE username = ? LIMIT 1`.
+- Dùng `bind_param('s', $username)` để truyền tên đăng nhập dưới dạng tham số
+  kiểu chuỗi, không đặt dữ liệu người dùng trực tiếp trong câu SQL.
+- Dùng `execute()` để thực thi truy vấn.
+- Vẫn tiếp tục xác thực mật khẩu bằng `password_verify()` đối với mật khẩu đã
+  được lưu bằng `password_hash()`.
+- Giữ nguyên thông báo sai tên đăng nhập hoặc mật khẩu, thông báo thiếu dữ liệu
+  và chuyển hướng đến `admin/index.php` sau khi đăng nhập thành công.
+- Ghi lỗi vào PHP error log thay vì hiển thị chi tiết lỗi SQL cho người dùng.
+- Gọi `session_regenerate_id(true)` ngay sau khi xác thực thành công nhằm tạo
+  lại session ID và tăng an toàn cho phiên đăng nhập.
+
+Thay đổi này giúp chống SQL injection tốt hơn khi người dùng nhập các ký tự đặc
+biệt hoặc cú pháp SQL vào ô tên đăng nhập. Không thay đổi cấu trúc database,
+bảng `admins`, mật khẩu đã lưu hoặc tài khoản quản trị hiện có.
+
+### Cập nhật giao diện tiêu đề trang quản trị
+
+Tệp [`admin/index.php`](./admin/index.php) đã được chỉnh thêm CSS cho các tiêu
+đề trong mục thu gọn dạng accordion trên trang quản trị.
+
+- Đặt font tiêu đề là `Noto Sans`, `Segoe UI`, rồi đến `Arial`.
+- Đồng nhất cỡ chữ tiêu đề thành `1.5rem`.
+- Đồng nhất độ đậm thành `800`.
+- Đặt khoảng cách chữ bằng `0` để không bị căng/trật tự theo từng cụm chữ.
+- Đồng nhất độ cao dòng thành `1.25`.
+- Loại bỏ margin mặc định của thẻ tiêu đề và đồng nhất màu chữ.
+- Trên màn hình nhỏ hơn `575.98px`, cỡ tiêu đề được giảm còn `1.25rem`.
+
+Các tiêu đề được đồng nhất bao gồm:
+
+- “Quản lý tham quan ảo 360°”.
+- “Lượt truy cập website”.
+- “Tình trạng bảo tàng”.
+- “Giới thiệu bảo tàng”.
+
+Thay đổi này chỉ cập nhật CSS, không thay đổi dữ liệu, chức năng mở/đóng
+accordion, liên kết hoặc nội dung các mục trên dashboard.
+
+### Phạm vi file cập nhật
+
+Phiên bản này thay đổi hai file mã nguồn:
+
+| File | Nội dung cập nhật |
+| --- | --- |
+| `admin/login.php` | Chuẩn hóa truy vấn đăng nhập quản trị bằng prepared statement, xử lý lỗi an toàn và tái tạo session ID. |
+| `admin/index.php` | Đồng nhất kiểu chữ cho các tiêu đề accordion trên dashboard và bổ sung cỡ chữ cho màn hình nhỏ. |
+
+Tệp `README.md` được cập nhật để ghi lại chi tiết các thay đổi phục vụ báo cáo
+chuyên ngành.
+
+### Kiểm tra trước khi triển khai
+
+- Kiểm tra cú pháp PHP bằng `php -l` cho cả `admin/login.php` và
+  `admin/index.php`; kết quả không phát hiện lỗi cú pháp.
+- Sao lưu database và thư mục dự án trước khi thay file trên hosting.
+- Chỉ thay hai file `admin/login.php` và `admin/index.php` trên hosting; không
+  import lại `database.sql`, không chạy migration hoặc sửa cấu trúc database.
+- Sau khi triển khai, kiểm tra đăng nhập bằng tài khoản hợp lệ, thử sai tên
+  đăng nhập/sai mật khẩu và xác nhận chuyển hướng về dashboard vẫn hoạt động.
+- Kiểm tra các tiêu đề “Quản lý tham quan ảo 360°”, “Lượt truy cập website",
+  “Tình trạng bảo tàng” và “Giới thiệu bảo tàng” trên máy tính và điện thoại.
+
 ## Lưu ý bảo mật và sao lưu
 
 - Không commit `.env`, `config/db.local.php`, `config/mail.local.php`, mật khẩu,

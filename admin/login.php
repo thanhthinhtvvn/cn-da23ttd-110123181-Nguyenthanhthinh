@@ -11,20 +11,41 @@ if (isset($_SESSION['admin_id'])) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = escape(trim($_POST['username'] ?? ''));
+    $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
 
     if ($username && $password) {
-        $result = query("SELECT * FROM admins WHERE username = '$username' LIMIT 1");
-        $admin = $result->fetch_assoc();
+        $adminStatement = $conn->prepare(
+            'SELECT id, username, password, full_name
+             FROM admins
+             WHERE username = ?
+             LIMIT 1'
+        );
 
-        if ($admin && password_verify($password, $admin['password'])) {
-            $_SESSION['admin_id']   = $admin['id'];
-            $_SESSION['admin_name'] = $admin['full_name'];
-            header('Location: index.php');
-            exit();
+        if (!$adminStatement) {
+            error_log('Could not prepare admin login lookup: ' . $conn->error);
+            $error = 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.';
         } else {
-            $error = 'Tên đăng nhập hoặc mật khẩu không đúng.';
+            $adminStatement->bind_param('s', $username);
+
+            if (!$adminStatement->execute()) {
+                error_log('Could not query admin account: ' . $adminStatement->error);
+                $error = 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.';
+            } else {
+                $admin = $adminStatement->get_result()->fetch_assoc();
+
+                if ($admin && password_verify($password, $admin['password'])) {
+                    session_regenerate_id(true);
+                    $_SESSION['admin_id']   = $admin['id'];
+                    $_SESSION['admin_name'] = $admin['full_name'];
+                    header('Location: index.php');
+                    exit();
+                } else {
+                    $error = 'Tên đăng nhập hoặc mật khẩu không đúng.';
+                }
+            }
+
+            $adminStatement->close();
         }
     } else {
         $error = 'Vui lòng nhập đầy đủ thông tin.';

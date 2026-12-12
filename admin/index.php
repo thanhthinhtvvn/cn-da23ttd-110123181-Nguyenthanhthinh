@@ -704,6 +704,7 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             .dashboard-quick-link { padding: .9rem .55rem; }
             .dashboard-quick-link-label { font-size: 1rem; }
             .dashboard-quick-link-arrow { width: 1.8rem; height: 1.8rem; flex-basis: 1.8rem; }
+            .dashboard-disclosure-summary-title { font-size: 1.25rem; }
         }
         .dashboard-disclosure { display: block; }
         .dashboard-disclosure > summary {
@@ -722,7 +723,15 @@ if ($settingsTable && $settingsTable->num_rows > 0) {
             padding: clamp(1.25rem, 3vw, 2rem) !important;
             background: #e9e3d5;
         }
-        .dashboard-disclosure-summary-title { margin: 0; color: #302817; }
+        .dashboard-disclosure-summary-title {
+            margin: 0;
+            color: #302817;
+            font-family: 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: 0;
+            line-height: 1.25;
+        }
         .dashboard-disclosure-summary-description { margin: .25rem 0 0; color: #71634a; }
         .dashboard-disclosure-toggle {
             display: grid;
