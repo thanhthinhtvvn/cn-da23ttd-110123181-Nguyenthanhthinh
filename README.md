@@ -95,12 +95,20 @@ Không dùng hoặc công khai thông tin đăng nhập/mật khẩu quản tr�
 Apache/VirtualHost:
 
 - `MUSEUM_MAIL_USERNAME`: tài khoản gửi thư.
-- `MUSEUM_MAIL_PASSWORD`: mật khẩu xác thực SMTP.
-- `MUSEUM_MAIL_ADMIN`: địa chỉ nhận thông báo.
+- `MUSEUM_MAIL_PASSWORD`: mật khẩu xác thực SMTP. Với Gmail, hãy bật xác minh
+  2 bước và dùng Mật khẩu ứng dụng (App Password), không dùng mật khẩu đăng nhập
+  Gmail thông thường.
+- `MUSEUM_MAIL_ADMIN`: địa chỉ nhận thông báo email của hệ thống.
 
 Nếu chưa cấu hình SMTP, các chức năng chính vẫn chạy nhưng email không được
-gửi. Có thể dùng `config/mail.local.php` cho cấu hình riêng tại máy; không chia
-sẻ tệp này hoặc thông tin SMTP lên GitHub.
+gửi. Chức năng đặt lại mật khẩu gửi mã xác minh 6 số qua Gmail SMTP
+(cổng 587/STARTTLS). Mã hết hạn sau 10 phút, tối đa 5 lần nhập sai và giới hạn
+gửi lại 1 lần mỗi phút. Email nhập trên trang phải khớp email hiện được lưu
+trong hồ sơ quản trị (`admins.email`).
+Nếu có `config/mail.local.php`, các giá trị trong tệp này được ưu tiên thay cho
+biến môi trường; hãy thay các giá trị mẫu bằng thông tin SMTP thật hoặc xóa tệp
+này để dùng biến môi trường. Lỗi gửi thư được ghi trong PHP error log. Không
+chia sẻ tệp cấu hình cục bộ hoặc thông tin SMTP lên GitHub.
 
 ## Cơ sở dữ liệu
 
@@ -131,8 +139,8 @@ Danh sách dưới đây khớp với 13 bảng trong ảnh chụp phpMyAdmin:
 | Bảng | Mục đích |
 | --- | --- |
 | `admins` | Tài khoản quản trị; mật khẩu được lưu dưới dạng hash. |
-| `admin_password_reset_codes` | Mã xác minh khôi phục mật khẩu, thời hạn và số lần thử. |
-| `admin_password_resets` | Token khôi phục mật khẩu đã băm và thời hạn sử dụng. |
+| `admin_password_reset_codes` | Hash mã xác minh đặt lại mật khẩu, thời hạn, số lần thử và thời điểm gửi gần nhất. |
+| `admin_password_resets` | Bảng token của luồng liên kết cũ; hiện không dùng. |
 | `artifacts` | Hiện vật, mô tả, ảnh và tình trạng bảo quản. |
 | `events` | Sự kiện, mô tả, ảnh đại diện và thời gian diễn ra. |
 | `event_images` | Ảnh bổ sung và thứ tự hiển thị trong từng sự kiện. |
