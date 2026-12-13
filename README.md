@@ -189,6 +189,17 @@ ghép `(visit_date, visitor_hash)` và không liên kết tới tài khoản kh�
 
 ### Cập nhật database hiện có
 
+- **Khôi phục mật khẩu bằng OTP:** chức năng sử dụng bảng
+  `admin_password_reset_codes` với các cột `id`, `admin_id`, `code_hash`,
+  `expires_at`, `attempts`, `created_at` và `last_sent_at`. Bảng này đã có sẵn
+  trong [`database.sql`](./database.sql). Cập nhật OTP hiện tại không sửa bảng
+  `admins` hay thêm, xóa hoặc đổi cột trong schema; không cần chạy migration
+  hoặc import lại `database.sql` nếu bảng OTP đã tồn tại trên hosting.
+- Nếu `admin_password_reset_codes` chưa tồn tại, trang
+  [`admin/forgot_password.php`](./admin/forgot_password.php) sẽ thử tạo bảng bằng
+  `CREATE TABLE IF NOT EXISTS`; tài khoản kết nối database trên hosting cần có
+  quyền tạo bảng. Bảng `admin_password_resets` trong schema là bảng của luồng
+  liên kết cũ và hiện không được dùng cho OTP.
 - Sao lưu và kiểm tra bản sao lưu trước khi chạy migration.
 - Không import lại `database.sql` vào database đang sử dụng.
 - [`database_migration_visit_registrations.sql`](./database_migration_visit_registrations.sql)

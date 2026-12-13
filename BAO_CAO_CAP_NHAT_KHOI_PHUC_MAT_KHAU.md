@@ -50,9 +50,15 @@ Bảng `admin_password_reset_codes` lưu thông tin phục vụ xác minh:
 | `created_at` | Thời điểm tạo mã |
 | `last_sent_at` | Thời điểm gửi mã gần nhất |
 
-Bảng này đã có trong `database.sql`; không thay đổi cấu trúc cơ sở dữ liệu trong
-cập nhật giao diện gần đây. Trang khôi phục cũng có cơ chế tạo bảng nếu bảng chưa
-tồn tại và tài khoản cơ sở dữ liệu được cấp quyền phù hợp.
+**Kết luận về thay đổi database:** không có bảng hiện hữu nào bị sửa, và không
+có cột nào được thêm, xóa hoặc đổi trong cập nhật OTP/giao diện gần đây. Bảng
+`admin_password_reset_codes` đã có trong `database.sql` và được dùng để lưu OTP.
+Nếu bảng này đã tồn tại trên hosting thì không cần migration hay import lại
+`database.sql`. Nếu chưa có, trang khôi phục sẽ thử tạo bảng bằng
+`CREATE TABLE IF NOT EXISTS`; tài khoản kết nối database cần có quyền tạo bảng.
+
+Bảng `admin_password_resets` vẫn còn trong schema để tương thích với luồng liên
+kết cũ, nhưng không được dùng trong luồng OTP hiện tại.
 
 ## 6. Ngôn ngữ và bộ nhớ đệm
 
