@@ -385,151 +385,221 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
     <link rel="stylesheet" href="../includes/page-transition.css">
     <style>
         :root {
-            color-scheme: dark;
-            --reset-gold: #f0c65e;
-            --reset-gold-light: #f8e6ae;
-            --reset-red: #b42323;
-            --reset-ink: #17130e;
-            --reset-muted: #c8c3b9;
+            color-scheme: light;
+            --reset-red: #8b1a1a;
+            --reset-gold: #d8a63b;
+            --reset-ink: #24160f;
         }
         * { box-sizing: border-box; }
         body {
             position: relative;
             isolation: isolate;
-            background:
-                radial-gradient(circle at 12% 18%, rgba(255, 231, 155, .65), transparent 25%),
-                radial-gradient(circle at 88% 82%, rgba(119, 52, 18, .38), transparent 30%),
-                linear-gradient(135deg, #c8961e, #8b5a16);
             min-height: 100vh;
+            margin: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 5rem 1rem 2rem;
+            overflow-x: hidden;
+            background:
+                radial-gradient(circle at 10% 15%, rgba(255, 225, 146, .7), transparent 28%),
+                radial-gradient(circle at 88% 85%, rgba(139, 26, 26, .22), transparent 32%),
+                #f6efe2;
+            padding: 5rem 1.25rem 2rem;
         }
-        body::before {
+        body::before,
+        body::after {
             position: fixed;
             z-index: -1;
-            inset: 0;
-            background-image:
-                repeating-linear-gradient(45deg, transparent 0 34px, rgba(255, 240, 190, .1) 35px 37px, transparent 38px 70px),
-                repeating-linear-gradient(-45deg, transparent 0 34px, rgba(82, 45, 10, .09) 35px 37px, transparent 38px 70px);
+            width: 280px;
+            height: 280px;
+            border: 1px solid rgba(139, 26, 26, .12);
+            border-radius: 50%;
             content: "";
         }
-        .reset-card {
+        body::before { top: -150px; left: -90px; }
+        body::after { right: -120px; bottom: -170px; }
+        .reset-shell {
+            width: min(980px, 100%);
+            min-height: 630px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(390px, 1fr);
+            overflow: hidden;
+            border: 1px solid rgba(139, 26, 26, .14);
+            border-radius: 28px;
+            background: #fff;
+            box-shadow: 0 24px 70px rgba(83, 48, 21, .18);
+        }
+        .reset-visual {
             position: relative;
             overflow: hidden;
-            background: linear-gradient(155deg, #211a11, #100e0b 72%);
-            color: #f8f5ed;
-            border: 1px solid rgba(240, 192, 64, .5);
-            border-radius: 18px;
-            padding: 34px 42px 30px;
-            width: 100%;
-            max-width: 560px;
-            box-shadow: 0 24px 70px rgba(43, 26, 4, .45), inset 0 0 0 6px rgba(200, 150, 30, .07);
-        }
-        .reset-card::before {
-            position: absolute;
-            inset: 12px;
-            border: 1px solid rgba(240, 192, 64, .25);
-            border-radius: 11px;
-            pointer-events: none;
-            content: "";
-        }
-        .reset-content { position: relative; z-index: 1; }
-        .reset-brand {
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 18px;
-            margin-bottom: 27px;
-            text-align: left;
-        }
-        .reset-brand img {
-            width: 72px;
-            height: 72px;
-            object-fit: contain;
-            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .35));
-        }
-        .brand-kicker {
-            margin: 0 0 4px;
-            color: var(--reset-gold);
-            font-size: .68rem;
-            font-weight: 800;
-            letter-spacing: .14em;
-        }
-        .reset-brand h1 {
-            margin: 0;
+            padding: 54px 42px;
+            background: linear-gradient(145deg, rgba(139, 26, 26, .95), rgba(84, 24, 20, .98));
             color: #fff;
-            font-size: 1.25rem;
-            font-weight: 750;
-            line-height: 1.25;
         }
-        .reset-brand p:last-child {
-            margin: 5px 0 0;
-            color: var(--reset-muted);
-            font-size: .84rem;
+        .reset-visual::before,
+        .reset-visual::after {
+            position: absolute;
+            border-radius: 50%;
+            content: "";
+        }
+        .reset-visual::before {
+            width: 330px;
+            height: 330px;
+            top: -145px;
+            right: -95px;
+            background: rgba(255, 213, 120, .15);
+        }
+        .reset-visual::after {
+            width: 230px;
+            height: 230px;
+            left: -100px;
+            bottom: -120px;
+            border: 42px solid rgba(255, 255, 255, .06);
+        }
+        .visual-content {
+            position: relative;
+            z-index: 1;
+            width: min(360px, 100%);
+            text-align: center;
+        }
+        .mask-stage {
+            position: relative;
+            width: 270px;
+            height: 270px;
+            margin: 0 auto 24px;
+            display: grid;
+            place-items: center;
+            border-radius: 38% 62% 51% 49% / 45% 43% 57% 55%;
+            background: rgba(255, 246, 223, .97);
+            box-shadow: 0 24px 50px rgba(53, 17, 13, .28);
+            animation: mask-arrive .7s ease-out both;
+        }
+        .mask-stage::before,
+        .mask-stage::after {
+            position: absolute;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            content: "";
+        }
+        .mask-stage::before {
+            top: 28px;
+            left: 30px;
+            background: var(--reset-gold);
+            transform: rotate(18deg);
+        }
+        .mask-stage::after {
+            right: 24px;
+            bottom: 32px;
+            background: #2f7657;
+            transform: rotate(-22deg);
+        }
+        .chhan-mask {
+            width: 178px;
+            height: 178px;
+            filter: drop-shadow(0 14px 16px rgba(64, 27, 12, .25));
+        }
+        .chhan-mask [data-chhan-angry-eyebrows],
+        .chhan-mask [data-chhan-angry-mouth] {
+            opacity: 0;
+            transition: opacity .2s ease;
+        }
+        .mask-stage.is-angry .chhan-mask [data-chhan-angry-eyebrows],
+        .mask-stage.is-angry .chhan-mask [data-chhan-angry-mouth] {
+            opacity: 1;
+        }
+        .mask-stage.is-angry .chhan-mask [data-chhan-normal-mouth] {
+            opacity: 0;
+        }
+        .mask-stage.is-angry .chhan-mask {
+            animation: angry-shake .18s ease-in-out 3;
+        }
+        @keyframes angry-shake {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(4px); }
+        }
+        .visual-content h1 {
+            margin: 0;
+            font-size: clamp(26px, 4vw, 34px);
+            line-height: 1.25;
+            font-weight: 800;
+        }
+        .visual-content p {
+            max-width: 340px;
+            margin: 14px auto 0;
+            color: rgba(255, 255, 255, .78);
+            line-height: 1.65;
+        }
+        .reset-panel {
+            display: flex;
+            align-items: center;
+            padding: 42px clamp(32px, 6vw, 62px);
+            background: #fff;
+        }
+        .reset-content {
+            width: 100%;
+            max-width: 390px;
+            margin: 0 auto;
         }
         .reset-steps {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            margin: 0 0 25px;
+            margin: 0 0 26px;
             padding: 0;
             list-style: none;
         }
         .reset-steps li {
             position: relative;
             display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: 9px;
-            color: #a9a49a;
-            font-size: .78rem;
+            gap: 6px;
+            color: #9b918b;
+            font-size: .66rem;
             font-weight: 600;
+            text-align: center;
         }
         .reset-steps li:not(:last-child)::after {
             position: absolute;
             z-index: 0;
             top: 16px;
-            left: 37px;
-            right: 9px;
+            left: calc(50% + 20px);
+            right: calc(-50% + 20px);
             height: 1px;
-            background: #514638;
+            background: #ded8d1;
             content: "";
-        }
-        .reset-steps li > span:last-child {
-            position: relative;
-            z-index: 1;
-            padding-right: 5px;
-            background: #17130e;
         }
         .step-number {
             position: relative;
             z-index: 1;
             display: grid;
-            flex: 0 0 32px;
             width: 32px;
             height: 32px;
             place-items: center;
-            border: 1px solid #625746;
+            border: 1px solid #ded8d1;
             border-radius: 50%;
-            background: #211c14;
-            color: #d3ccbd;
-            font-size: .8rem;
+            background: #fff;
+            color: #786d66;
+            font-size: .78rem;
         }
-        .reset-steps .active { color: var(--reset-gold-light); }
+        .reset-steps .active { color: var(--reset-red); }
         .reset-steps .active .step-number {
-            border-color: var(--reset-gold);
-            background: var(--reset-gold);
-            color: #261b08;
+            border-color: var(--reset-red);
+            background: var(--reset-red);
+            color: #fff;
         }
         .reset-steps .done .step-number {
-            border-color: #527b53;
-            background: #527b53;
+            border-color: #2f7657;
+            background: #2f7657;
             color: #fff;
         }
         .section-heading { margin-bottom: 20px; }
         .section-heading .eyebrow {
             margin: 0 0 5px;
-            color: var(--reset-gold);
+            color: var(--reset-red);
             font-size: .7rem;
             font-weight: 800;
             letter-spacing: .12em;
@@ -537,12 +607,13 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
         }
         .section-heading h2 {
             margin: 0;
-            font-size: 1.35rem;
-            font-weight: 700;
+            color: var(--reset-ink);
+            font-size: 1.55rem;
+            font-weight: 800;
         }
         .section-heading p {
-            margin: 7px 0 0;
-            color: var(--reset-muted);
+            margin: 8px 0 0;
+            color: #746b65;
             font-size: .9rem;
             line-height: 1.55;
         }
@@ -552,77 +623,185 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
             align-items: flex-start;
             margin-bottom: 20px;
             padding: 13px 15px;
-            border: 1px solid rgba(240, 198, 94, .36);
+            border: 1px solid #ecd8a7;
             border-radius: 10px;
-            background: rgba(240, 198, 94, .09);
-            color: #f3e4bc;
+            background: #fff8e8;
+            color: #705e34;
             font-size: .88rem;
             line-height: 1.5;
         }
-        .reset-alert i { margin-top: 3px; color: var(--reset-gold); }
+        .reset-alert i { margin-top: 3px; color: #b17a16; }
         .reset-alert.error {
-            border-color: rgba(248, 113, 113, .45);
-            background: rgba(127, 29, 29, .28);
-            color: #ffe0e0;
+            border-color: #efc1c1;
+            background: #fff3f3;
+            color: #812929;
         }
-        .reset-alert.error i { color: #ff9a9a; }
-        .reset-card .form-label {
+        .reset-alert.error i { color: #b42323; }
+        .reset-content .form-label {
             margin-bottom: 7px;
-            color: #f2ead8;
+            color: #3e3029;
             font-size: .88rem;
             font-weight: 650;
         }
-        .reset-card .input-group-text,
-        .reset-card .form-control {
-            min-height: 47px;
-            border-color: #514638;
-            background: #17140f;
-            color: #f8f5ed;
+        .reset-content .input-group {
+            border: 1px solid #ded8d1;
+            border-radius: 12px;
+            background: #fbfaf8;
+            transition: border-color .2s ease, box-shadow .2s ease;
         }
-        .reset-card .input-group-text { color: var(--reset-gold); }
-        .reset-card .form-control::placeholder { color: #938b7d; }
-        .reset-card .form-control:focus {
-            border-color: var(--reset-gold);
-            box-shadow: 0 0 0 .2rem rgba(240, 198, 94, .16);
+        .reset-content .input-group:focus-within {
+            border-color: var(--reset-red);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(139, 26, 26, .09);
         }
-        .reset-card .form-text { color: #b6aa95; }
+        .reset-content .input-group-text,
+        .reset-content .form-control {
+            min-height: 50px;
+            border: 0;
+            background: transparent;
+            color: #493a32;
+            box-shadow: none;
+        }
+        .reset-content .input-group-text {
+            padding-left: 16px;
+            color: #9b8e86;
+        }
+        .reset-content .form-control {
+            padding: 12px 14px 12px 8px;
+        }
+        .reset-content .form-control::placeholder { color: #aca19b; }
+        .reset-content .form-text { color: #857a73; }
         .otp-code-input {
             max-width: 320px;
             height: 56px;
             margin: 0 auto;
+            border: 1px solid #ded8d1 !important;
+            border-radius: 12px;
             text-align: center;
             font-size: 1.35rem;
             font-weight: 750;
             letter-spacing: .35em;
         }
-        .reset-card .btn-outline-secondary {
-            border-color: #514638;
-            color: #e5d7b8;
+        .otp-code-input:focus {
+            border-color: var(--reset-red) !important;
+            box-shadow: 0 0 0 4px rgba(139, 26, 26, .09);
         }
-        .reset-card .btn-outline-secondary:hover {
-            background: #342b1e;
-            color: #fff;
+        .reset-content .btn-outline-secondary {
+            border: 0;
+            background: transparent;
+            color: #9b8e86;
         }
+        .reset-content .btn-outline-secondary:hover { color: var(--reset-red); }
         .btn-main {
-            background: linear-gradient(135deg, #b42323, #c8961e);
-            border: none; color: white;
-            width: 100%; min-height: 48px; padding: 12px 16px;
-            border-radius: 9px; font-weight: 700;
-            box-shadow: 0 8px 20px rgba(133, 31, 24, .24);
-            transition: transform .18s ease, filter .18s ease;
+            width: 100%;
+            min-height: 52px;
+            border: 0;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #9d2722, #741414);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 10px 24px rgba(139, 26, 26, .22);
+            transition: transform .2s ease, box-shadow .2s ease;
         }
         .btn-main:hover {
-            filter: brightness(1.08);
-            color: white;
-            transform: translateY(-1px);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 28px rgba(139, 26, 26, .28);
+            color: #fff;
         }
-        .back-link { margin-top: 22px; text-align: center; }
+        .reset-slider {
+            position: relative;
+            width: 100%;
+            min-height: 52px;
+            overflow: hidden;
+            border-radius: 12px;
+            background: #f1ece6;
+            box-shadow: 0 10px 24px rgba(139, 26, 26, .16);
+        }
+        .reset-slider input {
+            width: 100%;
+            height: 52px;
+            margin: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: grab;
+            border: 0;
+            border-radius: 12px;
+            background:
+                linear-gradient(
+                    to right,
+                    #741414 0 var(--slide-progress, 0%),
+                    #9d2722 var(--slide-progress, 0%) 100%
+                );
+            touch-action: pan-y;
+        }
+        .reset-slider input:active { cursor: grabbing; }
+        .reset-slider input:focus-visible {
+            outline: 3px solid rgba(139, 26, 26, .28);
+            outline-offset: 3px;
+        }
+        .reset-slider input::-webkit-slider-runnable-track {
+            height: 52px;
+            border-radius: 12px;
+            background: transparent;
+        }
+        .reset-slider input::-webkit-slider-thumb {
+            width: 52px;
+            height: 52px;
+            margin-top: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            border: 4px solid #fff;
+            border-radius: 12px;
+            background:
+                #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 11l18-8-7 18-4-7-7-3Zm7 3l5-5' fill='none' stroke='%238b1a1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                center / 27px no-repeat;
+            box-shadow: 0 4px 14px rgba(73, 20, 16, .28);
+        }
+        .reset-slider input::-moz-range-track {
+            height: 52px;
+            border-radius: 12px;
+            background: transparent;
+        }
+        .reset-slider input::-moz-range-thumb {
+            width: 44px;
+            height: 44px;
+            border: 4px solid #fff;
+            border-radius: 12px;
+            background:
+                #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 11l18-8-7 18-4-7-7-3Zm7 3l5-5' fill='none' stroke='%238b1a1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                center / 27px no-repeat;
+            box-shadow: 0 4px 14px rgba(73, 20, 16, .28);
+        }
+        .reset-slider.is-dragging {
+            box-shadow:
+                0 10px 24px rgba(139, 26, 26, .16),
+                0 0 0 4px rgba(216, 166, 59, .28);
+        }
+        .reset-slider input.is-unlocked {
+            background: #2f7657;
+        }
+        .reset-slider input.is-unlocked::-webkit-slider-thumb {
+            background:
+                #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l4 4L19 6' fill='none' stroke='%232f7657' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                center / 27px no-repeat;
+        }
+        .reset-slider input.is-unlocked::-moz-range-thumb {
+            background:
+                #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l4 4L19 6' fill='none' stroke='%232f7657' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                center / 27px no-repeat;
+        }
+        .back-link {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid #eee8e2;
+            text-align: center;
+        }
         .back-link a {
-            color: var(--reset-gold-light);
+            color: #746b65;
             font-size: .88rem;
             text-decoration: none;
         }
-        .back-link a:hover { color: #fff; text-decoration: underline; }
+        .back-link a:hover { color: var(--reset-red); }
         .success-state { padding: 8px 0 2px; text-align: center; }
         .success-icon {
             display: grid;
@@ -630,26 +809,57 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
             height: 72px;
             margin: 0 auto 15px;
             place-items: center;
-            border: 1px solid rgba(134, 194, 131, .45);
+            border: 1px solid #b9d9bd;
             border-radius: 50%;
-            background: rgba(69, 119, 70, .2);
-            color: #a8d7a5;
+            background: #edf8ef;
+            color: #2f7657;
             font-size: 2rem;
         }
-        @media (max-width: 520px) {
-            body { align-items: flex-start; padding: 4.5rem .75rem 1rem; }
-            .reset-card { padding: 27px 24px 24px; }
-            .reset-card::before { inset: 8px; }
-            .reset-brand { flex-direction: column; gap: 8px; text-align: center; }
-            .reset-brand img { width: 60px; height: 60px; }
-            .reset-brand h1 { font-size: 1.12rem; }
-            .reset-steps li { flex-direction: column; gap: 5px; font-size: .66rem; }
-            .reset-steps li:not(:last-child)::after { top: 16px; left: calc(50% + 20px); right: calc(-50% + 20px); }
-            .reset-steps li > span:last-child { padding-right: 0; }
-            .section-heading h2 { font-size: 1.2rem; }
+        @keyframes mask-arrive {
+            from { opacity: 0; transform: translateY(14px) scale(.92); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @media (max-width: 820px) {
+            body { padding: 4.5rem 1rem 1.5rem; }
+            .reset-shell {
+                max-width: 540px;
+                grid-template-columns: 1fr;
+            }
+            .reset-visual {
+                min-height: 330px;
+                padding: 38px 28px;
+            }
+            .mask-stage {
+                width: 190px;
+                height: 190px;
+                margin-bottom: 18px;
+            }
+            .chhan-mask {
+                width: 128px;
+                height: 128px;
+            }
+            .visual-content p { display: none; }
+            .reset-panel { padding: 42px 28px; }
+        }
+        @media (max-width: 480px) {
+            body { padding: 4.25rem .75rem 1rem; }
+            .reset-shell { border-radius: 20px; }
+            .reset-visual { min-height: 290px; padding: 28px 20px; }
+            .mask-stage {
+                width: 160px;
+                height: 160px;
+            }
+            .chhan-mask {
+                width: 108px;
+                height: 108px;
+            }
+            .visual-content h1 { font-size: 24px; }
+            .reset-panel { padding: 34px 22px; }
+            .section-heading h2 { font-size: 1.35rem; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .btn-main { transition: none; }
+            .mask-stage,
+            .btn-main { animation: none; transition: none; }
         }
     </style>
 </head>
@@ -659,16 +869,18 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
     <option value="en">English</option>
     <option value="km">ភាសាខ្មែរ</option>
 </select>
-<main class="reset-card">
-    <div class="reset-content">
-        <header class="reset-brand">
-            <img src="../images/chhan-mask.svg" alt="Mặt nạ múa chằn Khmer">
-            <div>
-                <p class="brand-kicker">CỔNG QUẢN TRỊ BẢO TÀNG</p>
-                <h1>Khôi phục mật khẩu</h1>
-                <p>Bảo tàng Văn hóa Dân tộc Khmer tỉnh Vĩnh Long</p>
+<main class="reset-shell">
+    <section class="reset-visual" aria-label="Khôi phục mật khẩu quản trị">
+        <div class="visual-content">
+            <div class="mask-stage">
+                <?php include '../includes/chhan-mask.php'; ?>
             </div>
-        </header>
+            <h1>Khôi phục mật khẩu</h1>
+        </div>
+    </section>
+
+    <section class="reset-panel">
+        <div class="reset-content">
 
         <ol class="reset-steps" aria-label="Các bước khôi phục mật khẩu">
             <li class="<?php echo $step === 1 ? 'active' : ($step > 1 ? 'done' : ''); ?>">
@@ -709,7 +921,7 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
             <h2>Bạn quên mật khẩu?</h2>
             <p>Nhập tên đăng nhập và email hiện lưu trong hồ sơ quản trị. Nếu thông tin khớp, mã xác minh sẽ được gửi đến email đó.</p>
         </div>
-        <form method="POST">
+        <form id="resetRequestForm" method="POST">
             <input type="hidden" name="csrf_token"
                    value="<?php echo htmlspecialchars($_SESSION['admin_reset_csrf'], ENT_QUOTES, 'UTF-8'); ?>">
             <div class="mb-3">
@@ -729,9 +941,12 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
                        value="<?php echo htmlspecialchars(is_string($_POST['email'] ?? null) ? $_POST['email'] : '', ENT_QUOTES, 'UTF-8'); ?>"
                        required autofocus>
             </div>
-            <button type="submit" name="request_reset" class="btn btn-main">
-                <i class="fas fa-paper-plane me-2"></i>Gửi mã xác minh
-            </button>
+            <input type="hidden" name="request_reset" value="1">
+            <div class="reset-slider" id="resetSliderWrap">
+                <input id="resetSlider" type="range" min="0" max="100" value="0"
+                       aria-label="Kéo để gửi mã xác minh"
+                       aria-valuetext="Kéo để gửi mã xác minh">
+            </div>
         </form>
 
     <?php elseif ($step === 2): ?>
@@ -815,7 +1030,8 @@ if ($storageReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rese
     <div class="back-link">
         <a href="login.php"><i class="fas fa-arrow-left me-1"></i>Quay lại đăng nhập</a>
     </div>
-    </div>
+        </div>
+    </section>
 </main>
 
 <script>
@@ -834,10 +1050,68 @@ function togglePass(id) {
         codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
     });
 })();
+
+(function () {
+    const resetForm = document.getElementById('resetRequestForm');
+    const resetSlider = document.getElementById('resetSlider');
+    const resetSliderWrap = document.getElementById('resetSliderWrap');
+    const maskStage = document.querySelector('.mask-stage');
+
+    if (!resetForm || !resetSlider || !resetSliderWrap) {
+        return;
+    }
+
+    let resetSubmitted = false;
+
+    const resetSliderPosition = () => {
+        resetSlider.value = '0';
+        resetSlider.style.setProperty('--slide-progress', '0%');
+        resetSlider.setAttribute('aria-valuetext', 'Kéo để gửi mã xác minh');
+        resetSlider.classList.remove('is-unlocked');
+        resetSliderWrap.classList.remove('is-dragging');
+    };
+
+    resetSlider.addEventListener('input', () => {
+        const progress = Number(resetSlider.value);
+        resetSliderWrap.classList.toggle('is-dragging', progress > 0 && progress < 95);
+        resetSlider.style.setProperty('--slide-progress', progress + '%');
+        resetSlider.setAttribute(
+            'aria-valuetext',
+            progress === 100 ? 'Đã xác nhận gửi mã' : progress + ' phần trăm'
+        );
+
+        if (progress >= 95 && !resetSubmitted) {
+            if (!resetForm.checkValidity()) {
+                resetForm.reportValidity();
+                resetSliderPosition();
+                return;
+            }
+
+            resetSubmitted = true;
+            resetSlider.value = '100';
+            resetSlider.style.setProperty('--slide-progress', '100%');
+            resetSlider.setAttribute('aria-valuetext', 'Đã xác nhận gửi mã');
+            resetSlider.classList.add('is-unlocked');
+            resetForm.requestSubmit();
+        }
+    });
+
+    resetSlider.addEventListener('change', () => {
+        if (Number(resetSlider.value) < 95 && !resetSubmitted) {
+            resetSliderPosition();
+        }
+    });
+
+    if (<?php echo json_encode(!empty($error)); ?>) {
+        maskStage.classList.add('is-angry');
+        window.setTimeout(() => maskStage.classList.remove('is-angry'), 2600);
+    }
+})();
 </script>
 <script src="../includes/page-transition.js"
         data-icon-src="../images/khmer-lotus.svg"
         data-label="Đang chuyển trang..." defer></script>
+<script src="../includes/chhan-mask.js" defer></script>
 <script src="../includes/language.js?v=<?php echo (int) filemtime(__DIR__ . '/../includes/language.js'); ?>" defer></script>
 </body>
 </html>
