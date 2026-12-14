@@ -184,7 +184,7 @@ include 'includes/header.php';
     .review-form-card .card-header {
         border: 0;
         border-bottom: 1px solid rgba(160,112,16,.2);
-        background: linear-gradient(110deg, #a07010, #c8961e 58%, #d9b458);
+        background: #c8961e;
         color: #fff !important;
     }
     .review-form-card .card-body {
@@ -223,9 +223,44 @@ include 'includes/header.php';
         min-height: 48px;
         border: 0;
         border-radius: .75rem;
-        background: linear-gradient(120deg, #c8961e, #a07010);
+        background: #c8961e;
         font-weight: 800;
         letter-spacing: .02em;
+    }
+    .review-success-panel {
+        padding: 1.35rem;
+        border: 1px solid rgba(47,118,87,.28);
+        border-radius: .85rem;
+        background: linear-gradient(145deg, #eff9f2, #fff);
+        text-align: center;
+    }
+    .review-success-panel .success-icon {
+        display: grid;
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 1rem;
+        place-items: center;
+        border-radius: 50%;
+        background: #2f7657;
+        color: #fff;
+        font-size: 1.75rem;
+    }
+    .review-success-panel h3 {
+        color: #245944;
+        font-size: 1.25rem;
+        font-weight: 800;
+    }
+    .review-success-panel p {
+        margin: .55rem 0 1.1rem;
+        color: #5d7168;
+    }
+    .review-success-panel .btn {
+        min-width: 190px;
+        border: 0;
+        border-radius: .75rem;
+        background: #c8961e;
+        color: #fff;
+        font-weight: 800;
     }
     @media (max-width: 575.98px) {
         .review-form-card form { grid-template-columns: 1fr; }
@@ -290,7 +325,14 @@ include 'includes/header.php';
                 </div>
                 <div class="card-body p-3">
                     <?php if ($success): ?>
-                        <div class="alert alert-success py-2 small"><i class="fas fa-check-circle me-1"></i><span data-machine-translate><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></span></div>
+                        <div class="review-success-panel" id="reviewSuccessPanel" role="status">
+                            <span class="success-icon"><i class="fas fa-check"></i></span>
+                            <h3 data-machine-translate><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></h3>
+                            <p data-machine-translate>Ý kiến của bạn đã được ghi nhận. Cảm ơn bạn đã dành thời gian chia sẻ trải nghiệm.</p>
+                            <button type="button" class="btn" id="continueReviewButton">
+                                <i class="fas fa-pen me-2"></i><span data-machine-translate>Tiếp tục đánh giá</span>
+                            </button>
+                        </div>
                     <?php endif; ?>
                     <?php if ($error): ?>
                         <div class="alert alert-danger py-2 small"><i class="fas fa-exclamation-circle me-1"></i><span data-machine-translate><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></span></div>
@@ -299,7 +341,8 @@ include 'includes/header.php';
                         <div class="alert alert-warning py-2 small" role="status" data-machine-translate>Không thể tải khảo sát lúc này.</div>
                     <?php endif; ?>
 
-                    <form method="POST" enctype="multipart/form-data">
+                    <form method="POST" enctype="multipart/form-data" id="reviewForm"
+                          <?php if ($success): ?>hidden<?php endif; ?>>
                         <div class="mb-3 review-grid-field">
                             <label class="form-label fw-semibold small"><span data-machine-translate>Tên hiển thị</span> <span class="text-muted" data-machine-translate>(không bắt buộc)</span></label>
                             <input type="text" name="guest_name" class="form-control form-control-sm" maxlength="100"
@@ -468,6 +511,30 @@ include 'includes/header.php';
 <script>
 const stars = document.querySelectorAll('.star-btn');
 const input = document.getElementById('ratingInput');
+const reviewForm = document.getElementById('reviewForm');
+const reviewSuccessPanel = document.getElementById('reviewSuccessPanel');
+const continueReviewButton = document.getElementById('continueReviewButton');
+
+if (continueReviewButton && reviewForm && reviewSuccessPanel) {
+    continueReviewButton.addEventListener('click', () => {
+        reviewForm.reset();
+        reviewForm.querySelectorAll('input[type="radio"]').forEach((radio) => {
+            radio.checked = false;
+        });
+        reviewForm.querySelectorAll('input[type="text"], input[type="email"], textarea').forEach((field) => {
+            field.value = '';
+        });
+        input.value = '';
+        stars.forEach((star) => {
+            star.classList.remove('is-active', 'is-preview');
+            star.setAttribute('aria-checked', 'false');
+        });
+        reviewSuccessPanel.hidden = true;
+        reviewForm.hidden = false;
+        reviewForm.querySelector('[name="guest_name"]').focus();
+    });
+}
+
 if (stars.length) {
     const paintStars = (count, className) => {
         stars.forEach((star, index) => star.classList.toggle(className, index < count));
